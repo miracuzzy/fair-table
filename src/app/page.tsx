@@ -2,64 +2,105 @@ import Link from "next/link";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { TableRow } from "@/components/TableRow";
-import { RoundTable } from "@/components/RoundTable";
+import { HeroTable } from "@/components/HeroTable";
 import { PREVIEW_TABLES } from "@/lib/preview";
 
 const STEPS = [
-  { n: "01", t: "Open a table", d: "Write the question the way your group would argue it, pick who makes the call, and set a deadline." },
-  { n: "02", t: "Take a side", d: "Everyone puts dollars behind Yes or No. The money on each side sets the odds, live." },
-  { n: "03", t: "Settle up", d: "When the call is made, the winning side splits the pot. If nobody calls it, everyone is refunded." },
+  {
+    t: "Open a table",
+    d: "Write the question the way your group would argue it, choose who makes the call, and set a deadline.",
+    icon: <path d="M5 12h14M12 5v14" />,
+  },
+  {
+    t: "Take a side",
+    d: "Everyone puts dollars behind Yes or No. The money on each side sets the odds, live, for everyone to see.",
+    icon: <><circle cx="8" cy="12" r="3.5" /><rect x="13" y="8.5" width="7" height="7" rx="2" /></>,
+  },
+  {
+    t: "Settle up",
+    d: "When the call is made, the winning side splits the pot. If nobody calls it, everyone gets their money back.",
+    icon: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  },
+];
+
+const PROMISES = [
+  { t: "The pot sets the odds", d: "No bookmaker and no house edge. Odds are simply where the money sits." },
+  { t: "No call, no loss", d: "If the deadline passes without a call, every seat is refunded in full." },
+  { t: "Every move on the record", d: "Each seat, trade and payout links to a public receipt you can check." },
 ];
 
 export default function Home() {
-  const hero = PREVIEW_TABLES[0];
   return (
     <main>
       <Header />
-      <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 pt-12 sm:px-8 sm:pt-20 lg:grid-cols-[1.1fr_0.9fr]">
+      <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 pt-10 sm:px-8 sm:pt-16 lg:grid-cols-[1.05fr_0.95fr] lg:gap-6">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">Settle the argument</p>
-          <h1 className="display mt-4 text-[3.1rem] leading-[0.95] text-text sm:text-7xl">
-            Put your money
-            <br />
-            where your <em className="italic text-accent" style={{ fontVariationSettings: '"SOFT" 100, "WONK" 1' }}>mouth</em> is.
+          <p className="inline-flex items-center gap-2 rounded-full bg-surface px-3 py-1.5 text-sm font-semibold text-ink shadow-[var(--shadow-soft)] ring-1 ring-line">
+            <span aria-hidden className="h-2 w-2 rounded-full bg-accent" />
+            Settle the argument
+          </p>
+          <h1 className="display mt-6 text-[3.2rem] font-semibold leading-[0.92] tracking-[-0.045em] text-ink sm:text-[5.2rem]">
+            Put your money where your <span className="marker italic text-accent">mouth</span> is.
           </h1>
           <p className="mt-6 max-w-md text-lg leading-relaxed text-muted">
-            Open a table on the question your group keeps arguing about. Everyone backs a side, the pot sets the odds, and the winners
-            split it. If nobody makes the call, everyone gets their money back.
+            Open a table on the question your friends keep arguing about. Everyone backs a side, the pot sets the odds, and the winners split
+            it. No call? Everyone gets their money back.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <Link
               href="/new"
-              className="inline-flex h-12 items-center rounded-full bg-accent px-6 text-[15px] font-semibold text-accent-ink transition-transform hover:-translate-y-0.5"
+              className="inline-flex h-13 items-center gap-2 rounded-2xl bg-accent px-6 py-3.5 text-[16px] font-semibold text-accent-ink shadow-[0_12px_28px_-12px_rgba(75,58,232,0.8)] transition-transform hover:-translate-y-0.5"
             >
               Open a table
+              <svg aria-hidden width="16" height="16" viewBox="0 0 16 16"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </Link>
-            <Link href="#tables" className="inline-flex h-12 items-center rounded-full border border-line-strong px-6 text-[15px] font-semibold text-text hover:border-text/40">
+            <Link
+              href="#tables"
+              className="inline-flex h-13 items-center rounded-2xl bg-surface px-6 py-3.5 text-[16px] font-semibold text-ink shadow-[var(--shadow-soft)] ring-1 ring-line-strong transition-transform hover:-translate-y-0.5"
+            >
               Find a seat
             </Link>
           </div>
         </div>
-        <div className="relative hidden lg:block">
-          <RoundTable pot={hero.yes + hero.no} seats={hero.seats} size={420} />
-        </div>
+        <HeroTable t={PREVIEW_TABLES[0]} />
       </section>
 
-      <div id="tables">
-        <TableRow title="Open tables" tables={PREVIEW_TABLES} />
+      <div id="tables" className="scroll-mt-6">
+        <TableRow kicker="Pull up a chair" title="Tables right now" tables={PREVIEW_TABLES} />
       </div>
 
-      <section className="mx-auto mt-20 max-w-6xl px-5 sm:px-8">
-        <h2 className="display text-3xl text-text sm:text-4xl">How a table works</h2>
-        <ol className="mt-8 grid gap-4 sm:grid-cols-3">
-          {STEPS.map((s) => (
-            <li key={s.n} className="rounded-3xl border border-line bg-surface/70 p-6">
-              <span className="num font-mono text-xs text-accent">{s.n}</span>
-              <h3 className="display mt-3 text-2xl text-text">{s.t}</h3>
+      <section id="how" className="mx-auto mt-10 max-w-6xl scroll-mt-6 px-5 sm:px-8">
+        <p className="text-sm font-semibold text-accent">Three steps</p>
+        <h2 className="display mt-1 text-3xl font-semibold text-ink sm:text-4xl">How a table works</h2>
+        <ol className="mt-8 grid gap-4 md:grid-cols-3">
+          {STEPS.map((s, i) => (
+            <li key={s.t} className="rounded-[28px] bg-surface p-6 shadow-[var(--shadow-soft)] ring-1 ring-line">
+              <div className="flex items-center justify-between">
+                <span aria-hidden className="grid h-11 w-11 place-items-center rounded-2xl bg-accent-soft text-accent">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    {s.icon}
+                  </svg>
+                </span>
+                <span className="num display text-4xl font-semibold text-line-strong" aria-hidden>
+                  {i + 1}
+                </span>
+              </div>
+              <h3 className="display mt-5 text-2xl font-semibold text-ink">{s.t}</h3>
               <p className="mt-2 leading-relaxed text-muted">{s.d}</p>
             </li>
           ))}
         </ol>
+      </section>
+
+      <section className="mx-auto mt-16 max-w-6xl px-5 sm:px-8">
+        <div className="grid gap-8 rounded-[32px] bg-ink p-8 text-white sm:p-10 md:grid-cols-3">
+          {PROMISES.map((p) => (
+            <div key={p.t}>
+              <h3 className="display text-xl font-semibold">{p.t}</h3>
+              <p className="mt-2 leading-relaxed text-white/80">{p.d}</p>
+            </div>
+          ))}
+        </div>
       </section>
       <Footer />
     </main>

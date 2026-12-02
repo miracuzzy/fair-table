@@ -7,10 +7,10 @@ export default function TablePage({ params }: { params: Promise<{ id: string }> 
   return (
     <main>
       <Header />
-      <Suspense fallback={<div className="mx-auto mt-24 h-[60vh] max-w-6xl" />}>
+      <Suspense fallback={<div className="min-h-dvh" />}>
         <TableScreen params={params} />
+        <Footer />
       </Suspense>
-      <Footer />
     </main>
   );
 }

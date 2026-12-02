@@ -41,7 +41,7 @@ export const LIMITS = {
   questionBytes: 64,
   maxSeats: 8,
   minCommitSecs: 60,
-  minMarketSecs: 300,
+  minMarketSecs: 420,
   defaultLpBps: 5000,
 };
 

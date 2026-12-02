@@ -2,14 +2,15 @@
 import { useEffect } from "react";
 import { motion, useSpring, useTransform } from "motion/react";
 
-/** A number that glides to its new value instead of jumping. */
+/** A number that glides to its new value instead of jumping. Pair with visible or sr-only text for readers. */
 export function AnimatedNumber({
   value,
   format,
   className,
   style,
   stiffness = 90,
-  damping = 20,
+  damping = 18,
+  from,
 }: {
   value: number;
   format: (n: number) => string;
@@ -17,8 +18,9 @@ export function AnimatedNumber({
   style?: React.CSSProperties;
   stiffness?: number;
   damping?: number;
+  from?: number;
 }) {
-  const spring = useSpring(value, { stiffness, damping, mass: 0.9 });
+  const spring = useSpring(from ?? value, { stiffness, damping, mass: 0.9 });
   const text = useTransform(spring, (v) => format(v));
   useEffect(() => {
     spring.set(value);

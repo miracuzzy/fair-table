@@ -16,33 +16,42 @@ export type TableSummary = {
   winner?: "yes" | "no" | null;
 };
 
-export function TableCard({ t }: { t: TableSummary }) {
-  const when =
-    t.status === "open" ? `Seats close in ${timeLeft(t.secondsLeft)}` :
+export function whenText(t: Pick<TableSummary, "status" | "secondsLeft" | "winner">) {
+  return t.status === "open" ? `Seats close in ${timeLeft(t.secondsLeft)}` :
     t.status === "live" ? `Called in ${timeLeft(t.secondsLeft)}` :
     t.status === "calling" ? "Deadline passed" :
     t.status === "settled" ? `${t.winner === "yes" ? "Yes" : "No"} took the pot` :
     t.status === "refunded" ? "Everyone got their stake back" : "Not enough in the pot";
-  return (
-    <Link
-      href={`/t/${t.id}`}
-      className="group relative flex w-[84vw] max-w-[360px] shrink-0 flex-col rounded-[28px] border border-line bg-surface/80 p-5 backdrop-blur transition-colors hover:border-line-strong sm:w-[340px]"
-    >
-      <div className="flex items-center justify-between">
+}
+
+export function TableCard({ t, href = `/t/${t.id}`, interactive = true }: { t: TableSummary; href?: string; interactive?: boolean }) {
+  const voided = t.status === "refunded" || t.status === "short";
+  const body = (
+    <>
+      <div className="flex items-center justify-between gap-2">
         <StatusChip status={t.status} />
-        <span className="num text-xs text-muted">{when}</span>
+        <span className="num truncate text-xs font-medium text-muted">{whenText(t)}</span>
       </div>
-      <h3 className="display mt-4 line-clamp-2 min-h-[3.2rem] text-[1.35rem] leading-snug text-text">{t.question}</h3>
-      <div className="my-3">
-        <RoundTable pot={t.yes + t.no} seats={t.seats} size={232} state={t.status === "short" ? "refunded" : t.status} />
+      <h3 className="display mt-4 line-clamp-2 min-h-[3.1rem] text-[1.3rem] font-semibold leading-tight text-ink">{t.question}</h3>
+      <div className="my-2">
+        <RoundTable pot={t.yes + t.no} seats={t.seats} size={236} state={voided ? "refunded" : t.status === "short" ? "refunded" : (t.status as "open")} winner={t.winner ?? null} showSides={false} />
       </div>
-      <TugOfWar yes={t.yes} no={t.no} size="sm" winner={t.winner ?? null} />
-      <span className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-text">
-        Pull up a chair
-        <svg aria-hidden width="16" height="16" viewBox="0 0 16 16" className="transition-transform group-hover:translate-x-1">
-          <path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </span>
+      <TugOfWar yes={t.yes} no={t.no} size="sm" winner={t.winner ?? null} voided={voided} />
+      {interactive && (
+        <span className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-accent">
+          {t.status === "open" ? "Take a seat" : "See the table"}
+          <svg aria-hidden width="16" height="16" viewBox="0 0 16 16" className="transition-transform group-hover:translate-x-1">
+            <path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </span>
+      )}
+    </>
+  );
+  const cls = "group relative flex w-[82vw] max-w-[340px] shrink-0 flex-col rounded-[28px] bg-surface p-5 shadow-[var(--shadow-soft)] ring-1 ring-line sm:w-[320px]";
+  if (!interactive) return <div className={cls}>{body}</div>;
+  return (
+    <Link href={href} className={`${cls} transition-[transform,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-[var(--shadow-lift)]`} style={{ borderRadius: 28 }}>
+      {body}
     </Link>
   );
 }

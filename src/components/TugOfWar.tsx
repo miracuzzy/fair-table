@@ -1,83 +1,106 @@
 "use client";
 import { motion } from "motion/react";
 import { AnimatedNumber } from "./AnimatedNumber";
+import { SideMark } from "./SideMark";
 import { usd } from "@/lib/format";
 
 /**
- * Yes and No pull against each other. The knot sits where the money balances;
- * the side with more behind it drags the knot toward itself.
+ * Yes and No pull against each other. The knot sits where the money balances,
+ * so the side with more behind it drags the knot toward itself.
  */
 export function TugOfWar({
   yes,
   no,
   size = "lg",
   winner = null,
+  voided = false,
 }: {
   yes: number;
   no: number;
   size?: "sm" | "lg";
   winner?: "yes" | "no" | null;
+  voided?: boolean;
 }) {
   const total = yes + no;
-  const share = total > 0 ? yes / total : 0.5;
-  const yesPct = share * 100;
-  const big = size === "lg";
-  const spring = { type: "spring" as const, stiffness: 70, damping: 16, mass: 1 };
-  const label = `Yes ${Math.round(yesPct)} percent, No ${Math.round(100 - yesPct)} percent`;
+  const p = total > 0 ? yes / total : 0.5;
+  const lg = size === "lg";
+  const sideCls = (s: "yes" | "no") => {
+    if (voided) return "text-muted";
+    if (winner && winner !== s) return "text-muted line-through decoration-2";
+    return s === "yes" ? "text-accent" : "text-no-ink";
+  };
+  const spring = { type: "spring" as const, stiffness: 120, damping: 14, mass: 0.8 };
 
   return (
-    <div role="img" aria-label={label} className="w-full">
-      <div className="flex items-end justify-between gap-4">
+    <div className="w-full">
+      <p className="sr-only">
+        Yes {Math.round(p * 100)} percent with {usd(yes)}. No {Math.round((1 - p) * 100)} percent with {usd(no)}.
+        {winner ? ` ${winner === "yes" ? "Yes" : "No"} won.` : ""}
+      </p>
+      <div aria-hidden className="flex items-end justify-between gap-4">
         <div>
-          <div className={`font-medium uppercase tracking-[0.16em] ${winner === "no" ? "text-muted" : "text-accent"} ${big ? "text-xs" : "text-[10px]"}`}>Yes</div>
+          <span className={`flex items-center gap-1.5 font-semibold ${lg ? "text-sm" : "text-xs"} text-accent-deep`}>
+            <SideMark side="yes" size={lg ? 10 : 8} />
+            Yes
+          </span>
           <AnimatedNumber
-            value={yesPct}
+            value={p * 100}
             format={(n) => `${Math.round(n)}%`}
-            className={`display num block leading-[0.9] ${winner === "no" ? "text-muted line-through decoration-1" : "text-accent"} ${big ? "text-6xl sm:text-7xl" : "text-3xl"}`}
+            className={`num display block font-semibold leading-[0.95] ${lg ? "mt-1 text-6xl sm:text-7xl" : "mt-0.5 text-4xl"} ${sideCls("yes")}`}
           />
-          {big && <div className="num mt-1 text-sm text-muted">{usd(yes)} behind it</div>}
         </div>
         <div className="text-right">
-          <div className={`font-medium uppercase tracking-[0.16em] ${winner === "yes" ? "text-muted" : "text-bone"} ${big ? "text-xs" : "text-[10px]"}`}>No</div>
+          <span className={`flex items-center justify-end gap-1.5 font-semibold ${lg ? "text-sm" : "text-xs"} text-no-ink`}>
+            No
+            <SideMark side="no" size={lg ? 10 : 8} />
+          </span>
           <AnimatedNumber
-            value={100 - yesPct}
+            value={(1 - p) * 100}
             format={(n) => `${Math.round(n)}%`}
-            className={`display num block leading-[0.9] ${winner === "yes" ? "text-muted line-through decoration-1" : "text-bone"} ${big ? "text-6xl sm:text-7xl" : "text-3xl"}`}
+            className={`num display block font-semibold leading-[0.95] ${lg ? "mt-1 text-6xl sm:text-7xl" : "mt-0.5 text-4xl"} ${sideCls("no")}`}
           />
-          {big && <div className="num mt-1 text-sm text-muted">{usd(no)} behind it</div>}
         </div>
       </div>
 
-      <div className={`relative ${big ? "mt-5 h-3" : "mt-3 h-2"}`}>
-        {/* rope */}
-        <div className="absolute inset-0 overflow-hidden rounded-full bg-[#2a2622]">
-          <motion.div
-            className="absolute inset-y-0 left-0 rounded-full"
-            style={{
-              background: "repeating-linear-gradient(115deg, var(--accent) 0 7px, #ff9670 7px 10px)",
-            }}
-            initial={false}
-            animate={{ width: `${yesPct}%` }}
-            transition={spring}
-          />
-          <motion.div
-            className="absolute inset-y-0 right-0 rounded-full"
-            style={{ background: "repeating-linear-gradient(115deg, var(--bone) 0 7px, #cfc5b8 7px 10px)" }}
-            initial={false}
-            animate={{ width: `${100 - yesPct}%` }}
-            transition={spring}
-          />
+      {/* the rope */}
+      <div aria-hidden className={`relative ${lg ? "mt-5 h-4" : "mt-3 h-3"}`}>
+        <div className={`absolute inset-0 overflow-hidden rounded-full ${voided ? "bg-sunk" : "bg-no-soft"} ring-1 ring-inset ring-line-strong`}>
+          {!voided && (
+            <>
+              <motion.div
+                className="absolute inset-y-0 left-0 bg-accent"
+                initial={false}
+                animate={{ width: `${p * 100}%` }}
+                transition={spring}
+                style={{ opacity: winner === "no" ? 0.35 : 1 }}
+              />
+              <motion.div
+                className="hatch-no absolute inset-y-0 right-0"
+                initial={false}
+                animate={{ width: `${(1 - p) * 100}%` }}
+                transition={spring}
+                style={{ opacity: winner === "yes" ? 0.35 : 1 }}
+              />
+            </>
+          )}
         </div>
-        {/* knot */}
-        <motion.div
-          aria-hidden
-          className={`absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-bg bg-text shadow-[0_0_0_4px_rgba(255,122,77,0.18)] ${big ? "h-6 w-6" : "h-4 w-4"}`}
-          initial={false}
-          animate={{ left: `${yesPct}%` }}
-          transition={spring}
-        />
-        {/* center mark */}
-        <div aria-hidden className={`absolute left-1/2 -translate-x-1/2 bg-line-strong ${big ? "-top-2 h-7 w-px" : "-top-1.5 h-5 w-px"}`} />
+        {!voided && (
+          <motion.div
+            className="absolute top-1/2"
+            initial={false}
+            animate={{ left: `${p * 100}%` }}
+            transition={spring}
+            style={{ x: "-50%", y: "-50%" }}
+          >
+            <span
+              className={`block rounded-full border-[3px] border-surface bg-ink shadow-[0_4px_10px_rgba(22,20,43,0.3)] ${lg ? "h-7 w-7" : "h-5 w-5"}`}
+            />
+          </motion.div>
+        )}
+      </div>
+      <div aria-hidden className={`num flex justify-between font-medium text-muted ${lg ? "mt-3 text-sm" : "mt-2 text-xs"}`}>
+        <span>{usd(yes)} on Yes</span>
+        <span>{usd(no)} on No</span>
       </div>
     </div>
   );
