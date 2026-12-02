@@ -24,7 +24,7 @@ export function whenText(t: Pick<TableSummary, "status" | "secondsLeft" | "winne
   return t.status === "open" ? `Seats close in ${timeLeft(t.secondsLeft)}` :
     t.status === "ready" ? `Starts within ${timeLeft(t.secondsLeft)}` :
     t.status === "live" ? `Called in ${timeLeft(t.secondsLeft)}` :
-    t.status === "calling" ? "Deadline passed, waiting on the call" :
+    t.status === "calling" ? "Deadline passed" :
     t.status === "settled" ? `${t.winner === "yes" ? "Yes" : "No"} took the pot` :
     t.status === "refunded" ? "Everyone got their stake back" : "Not enough in the pot";
 }
