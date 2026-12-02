@@ -46,6 +46,7 @@ Open http://localhost:3000. The play wallet can get $1,000 of play money from th
 | `TOPUP_ENABLED` | Set to `1` to let new wallets request a small amount of devnet SOL for fees. Off by default. |
 | `TOPUP_SECRET_KEY` | Base58 secret of a **devnet-only** wallet that pays those top-ups. Never commit it. |
 | `TOPUP_AMOUNT_SOL` | SOL per top-up (default `0.02`). |
+| `HIDDEN_TABLES` | Comma-separated table ids to leave out of the home list (old demo or test tables). Their links still work. |
 
 Real-money mode (leave unset to keep it off):
 
