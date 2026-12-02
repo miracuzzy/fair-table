@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
-import { TableRow } from "@/components/TableRow";
+import { LiveTables } from "@/components/LiveTables";
 import { HeroTable } from "@/components/HeroTable";
 import { PREVIEW_TABLES } from "@/lib/preview";
 
@@ -66,7 +66,7 @@ export default function Home() {
       </section>
 
       <div id="tables" className="scroll-mt-6">
-        <TableRow kicker="Pull up a chair" title="Tables right now" tables={PREVIEW_TABLES} />
+        <LiveTables />
       </div>
 
       <section id="how" className="mx-auto mt-10 max-w-6xl scroll-mt-6 px-5 sm:px-8">

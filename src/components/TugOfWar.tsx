@@ -14,15 +14,18 @@ export function TugOfWar({
   size = "lg",
   winner = null,
   voided = false,
+  priceYes,
 }: {
   yes: number;
   no: number;
   size?: "sm" | "lg";
   winner?: "yes" | "no" | null;
   voided?: boolean;
+  /** Once trading starts, the market price leads the rope instead of the stakes. */
+  priceYes?: number;
 }) {
   const total = yes + no;
-  const p = total > 0 ? yes / total : 0.5;
+  const p = priceYes !== undefined ? Math.min(0.99, Math.max(0.01, priceYes)) : total > 0 ? yes / total : 0.5;
   const lg = size === "lg";
   const sideCls = (s: "yes" | "no") => {
     if (voided) return "text-muted";

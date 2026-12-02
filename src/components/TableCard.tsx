@@ -4,6 +4,7 @@ import { RoundTable, type SeatInfo } from "./RoundTable";
 import { StatusChip, type TableStatus } from "./StatusChip";
 import { TugOfWar } from "./TugOfWar";
 import { timeLeft } from "@/lib/format";
+import { visualState } from "@/lib/status";
 
 export type TableSummary = {
   id: string;
@@ -14,12 +15,16 @@ export type TableSummary = {
   seats: SeatInfo[];
   secondsLeft: number;
   winner?: "yes" | "no" | null;
+  priceYes?: number | null;
+  /** What the winners split, once settled. */
+  payoutPool?: number;
 };
 
 export function whenText(t: Pick<TableSummary, "status" | "secondsLeft" | "winner">) {
   return t.status === "open" ? `Seats close in ${timeLeft(t.secondsLeft)}` :
+    t.status === "ready" ? `Starts within ${timeLeft(t.secondsLeft)}` :
     t.status === "live" ? `Called in ${timeLeft(t.secondsLeft)}` :
-    t.status === "calling" ? "Deadline passed" :
+    t.status === "calling" ? "Deadline passed, waiting on the call" :
     t.status === "settled" ? `${t.winner === "yes" ? "Yes" : "No"} took the pot` :
     t.status === "refunded" ? "Everyone got their stake back" : "Not enough in the pot";
 }
@@ -34,9 +39,9 @@ export function TableCard({ t, href = `/t/${t.id}`, interactive = true }: { t: T
       </div>
       <h3 className="display mt-4 line-clamp-2 min-h-[3.1rem] text-[1.3rem] font-semibold leading-tight text-ink">{t.question}</h3>
       <div className="my-2">
-        <RoundTable pot={t.yes + t.no} seats={t.seats} size={236} state={voided ? "refunded" : t.status === "short" ? "refunded" : (t.status as "open")} winner={t.winner ?? null} showSides={false} />
+        <RoundTable pot={t.status === "settled" && t.payoutPool ? t.payoutPool : t.yes + t.no} seats={t.seats} size={236} state={visualState(t.status)} winner={t.winner ?? null} showSides={false} />
       </div>
-      <TugOfWar yes={t.yes} no={t.no} size="sm" winner={t.winner ?? null} voided={voided} />
+      <TugOfWar yes={t.yes} no={t.no} size="sm" winner={t.winner ?? null} voided={voided} priceYes={t.status === "live" && t.priceYes != null ? t.priceYes : undefined} />
       {interactive && (
         <span className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-accent">
           {t.status === "open" ? "Take a seat" : "See the table"}

@@ -5,6 +5,7 @@ import { LIMITS } from "@/lib/config";
 import { usd } from "@/lib/format";
 
 const SEAT_WINDOWS = [
+  { label: "2 min", secs: 120 },
   { label: "10 min", secs: 600 },
   { label: "1 hour", secs: 3600 },
   { label: "1 day", secs: 86400 },
@@ -26,6 +27,7 @@ export type CreateInput = {
   caller: "me" | "someone";
   callerAddress: string;
   privateTable: boolean;
+  allowlist: string[];
 };
 
 function Choice<T extends string | number>({
@@ -86,9 +88,13 @@ export function CreateTable({ onCreate, busy = false, status }: { onCreate?: (i:
   const [caller, setCaller] = useState<"me" | "someone">("me");
   const [callerAddress, setCallerAddress] = useState("");
   const [privateTable, setPrivate] = useState(false);
+  const [friends, setFriends] = useState("");
+  const lid = useId();
+  const allowlist = friends.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean);
   const bytes = new TextEncoder().encode(question).length;
   const tooLong = bytes > LIMITS.questionBytes;
-  const ready = question.trim().length > 3 && !tooLong && (caller === "me" || callerAddress.length >= 32);
+  const ready =
+    question.trim().length > 3 && !tooLong && (caller === "me" || callerAddress.length >= 32) && (!privateTable || (allowlist.length > 0 && allowlist.length <= LIMITS.maxSeats));
 
   const preview: TableSummary = useMemo(
     () => ({ id: "preview", question: question || "Your question goes here", status: "open", yes: 0, no: 0, seats: [], secondsLeft: seatSecs }),
@@ -105,7 +111,7 @@ export function CreateTable({ onCreate, busy = false, status }: { onCreate?: (i:
         className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-12"
         onSubmit={(e) => {
           e.preventDefault();
-          if (ready) onCreate?.({ question: question.trim(), seatSecs, callSecs, minTotal, caller, callerAddress, privateTable });
+          if (ready) onCreate?.({ question: question.trim(), seatSecs, callSecs, minTotal, caller, callerAddress, privateTable, allowlist });
         }}
       >
         <div className="min-w-0 space-y-5">
@@ -184,6 +190,23 @@ export function CreateTable({ onCreate, busy = false, status }: { onCreate?: (i:
               <input type="checkbox" checked={privateTable} onChange={(e) => setPrivate(e.target.checked)} className="peer sr-only" />
               <span aria-hidden className="relative h-7 w-12 shrink-0 rounded-full bg-void transition-colors peer-checked:bg-accent peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent after:absolute after:left-1 after:top-1 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-transform peer-checked:after:translate-x-5" />
             </label>
+            {privateTable && (
+              <div className="mt-4">
+                <label htmlFor={lid} className="text-sm font-semibold text-ink">
+                  Wallets allowed to sit down
+                </label>
+                <textarea
+                  id={lid}
+                  value={friends}
+                  onChange={(e) => setFriends(e.target.value)}
+                  rows={3}
+                  placeholder="One address per line, up to 8"
+                  spellCheck={false}
+                  className="mt-2 w-full rounded-xl bg-sunk px-4 py-3 font-mono text-xs text-ink outline-none ring-1 ring-line-strong focus-visible:ring-2 focus-visible:ring-accent"
+                />
+                <p className="num mt-1 text-xs text-muted">{allowlist.length}/{LIMITS.maxSeats} added. Add your own address too if you want a seat.</p>
+              </div>
+            )}
           </Step>
         </div>
 

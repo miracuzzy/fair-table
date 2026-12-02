@@ -17,7 +17,7 @@ export function ClaimMoment({
   side: "yes" | "no";
   stake: number;
   payout: number;
-  onClaim?: () => Promise<string | void> | void;
+  onClaim?: () => Promise<unknown> | unknown;
   claimed?: boolean;
   explorerHref?: string;
 }) {
@@ -29,8 +29,8 @@ export function ClaimMoment({
   async function claim() {
     setBusy(true);
     try {
-      await onClaim?.();
-      setClaimed(true);
+      const r = await onClaim?.();
+      if (r !== null && r !== false) setClaimed(true);
     } finally {
       setBusy(false);
     }

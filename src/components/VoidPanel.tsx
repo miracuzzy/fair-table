@@ -15,7 +15,7 @@ export function VoidPanel({
   reason: string;
   stake?: number;
   side?: "yes" | "no";
-  onRefund?: () => Promise<string | void> | void;
+  onRefund?: () => Promise<unknown> | unknown;
   refunded?: boolean;
   explorerHref?: string;
 }) {
@@ -62,8 +62,8 @@ export function VoidPanel({
             onClick={async () => {
               setBusy(true);
               try {
-                await onRefund?.();
-                setLocal(true);
+                const r = await onRefund?.();
+                if (r !== null && r !== false) setLocal(true);
               } finally {
                 setBusy(false);
               }

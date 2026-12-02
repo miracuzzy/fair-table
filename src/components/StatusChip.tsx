@@ -1,7 +1,8 @@
-export type TableStatus = "open" | "live" | "calling" | "settled" | "refunded" | "short";
+export type TableStatus = "open" | "ready" | "live" | "calling" | "settled" | "refunded" | "short";
 
 const COPY: Record<TableStatus, string> = {
   open: "Taking seats",
+  ready: "Seats closed",
   live: "Live",
   calling: "Waiting on the call",
   settled: "Settled",
