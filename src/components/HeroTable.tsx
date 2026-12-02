@@ -55,7 +55,7 @@ export function HeroTable({ t }: { t: TableSummary }) {
           )}
         </AnimatePresence>
       </div>
-      <div aria-hidden className="drift pointer-events-none absolute -right-2 bottom-24 hidden rounded-2xl bg-ink px-3.5 py-2.5 text-sm font-semibold text-white shadow-[var(--shadow-lift)] sm:block lg:-right-6">
+      <div aria-hidden className="drift pointer-events-none absolute -bottom-5 right-6 hidden rounded-2xl bg-ink px-3.5 py-2.5 text-sm font-semibold text-white shadow-[var(--shadow-lift)] sm:block lg:-right-4">
         Refunded if nobody calls it
       </div>
     </div>
