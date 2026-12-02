@@ -2,31 +2,47 @@ import "server-only";
 import { Connection, PublicKey, type VersionedTransactionResponse } from "@solana/web3.js";
 import { PmAmmClient, decodeName, type BetVaultAccount } from "@pm-amm/sdk";
 import bs58 from "bs58";
-import { NETWORK, PUBLIC_RPC, TABLE_TAG } from "../config";
+import { NETWORK, TABLE_TAG, mintFor, type NetworkId } from "../config";
+import { devnetRpc, mainnetConfig } from "./env";
 import { marketState, fetchMarkets } from "../pm-amm-helpers";
 import type { SeatInfo, Side, Table } from "../types";
 
-const RPC = process.env.SOLANA_RPC_URL || process.env.NEXT_PUBLIC_RPC_URL || PUBLIC_RPC;
 const LAUNCH_BUFFER = 300; // launch needs the market deadline > now + 300s
 
-let conn: Connection | null = null;
-let client: PmAmmClient | null = null;
-let checked: Promise<void> | null = null;
+type Chain = { conn: Connection; client: PmAmmClient; checked: Promise<void> | null };
+const chains: Partial<Record<NetworkId, Chain>> = {};
 
-/** A read-only client pinned to devnet; refuses to run against any other cluster. */
-export async function chain() {
-  if (!conn) {
-    conn = new Connection(RPC, { commitment: "confirmed", disableRetryOnRateLimit: false });
-    client = PmAmmClient.readOnly(conn, NETWORK.programId, NETWORK.usdcMint);
+/**
+ * A read-only client for one network. Devnet is the default and is pinned to the
+ * devnet genesis hash. Mainnet refuses unless the server enabled it, and is
+ * pinned to the mainnet genesis hash.
+ */
+export async function chain(net: NetworkId = "devnet") {
+  let rpc: string;
+  let genesis: string;
+  if (net === "mainnet") {
+    const m = mainnetConfig();
+    if (!m.enabled) throw new Error("Mainnet mode is off");
+    rpc = m.serverRpc;
+    genesis = m.genesisHash;
+  } else {
+    rpc = devnetRpc();
+    genesis = NETWORK.genesisHash;
   }
-  if (!checked) {
-    checked = conn.getGenesisHash().then((g) => {
-      if (g !== NETWORK.genesisHash) throw new Error("RPC is not Solana devnet");
+  let c = chains[net];
+  if (!c) {
+    const conn = new Connection(rpc, { commitment: "confirmed", disableRetryOnRateLimit: false });
+    c = chains[net] = { conn, client: PmAmmClient.readOnly(conn, NETWORK.programId, mintFor(net)), checked: null };
+  }
+  if (!c.checked) {
+    const cc = c;
+    cc.checked = cc.conn.getGenesisHash().then((g) => {
+      if (g !== genesis) throw new Error(net === "mainnet" ? "RPC is not Solana mainnet" : "RPC is not Solana devnet");
     });
-    checked.catch(() => (checked = null));
+    cc.checked.catch(() => (cc.checked = null));
   }
-  await checked;
-  return { conn: conn!, client: client! };
+  await c.checked;
+  return { conn: c.conn, client: c.client };
 }
 
 const dollars = (bn: { toString(): string }) => Number(bn.toString()) / 1_000_000;
@@ -36,8 +52,8 @@ const now = () => Math.floor(Date.now() / 1000);
 type Decoded = { sig: string; slot: number; events: { kind: "commit" | "claim" | "refund"; owner: string; side?: Side; amount?: number }[] };
 const txCache = new Map<string, Decoded>();
 
-async function history(pda: PublicKey): Promise<Decoded[]> {
-  const { conn, client } = await chain();
+async function history(pda: PublicKey, net: NetworkId): Promise<Decoded[]> {
+  const { conn, client } = await chain(net);
   const sigs = await conn.getSignaturesForAddress(pda, { limit: 500 });
   const fresh = sigs.filter((s) => !s.err && !txCache.has(s.signature)).map((s) => s.signature);
   // The public RPC rate-limits batch calls, so fetch a few at a time and back off on 429s.
@@ -103,14 +119,14 @@ function statusOf(v: BetVaultAccount, t: number, marketResolved: boolean): Table
 
 type Pos = { vault: PublicKey; owner: PublicKey; yesAmount: { toString(): string }; noAmount: { toString(): string } };
 
-async function positions(vault?: PublicKey): Promise<Pos[]> {
-  const { client } = await chain();
+async function positions(net: NetworkId, vault?: PublicKey): Promise<Pos[]> {
+  const { client } = await chain(net);
   const ns = client.program.account as unknown as { betPosition: { all(f?: unknown[]): Promise<{ account: Pos }[]> } };
   const rows = await ns.betPosition.all(vault ? [{ memcmp: { offset: 8, bytes: vault.toBase58() } }] : undefined);
   return rows.map((r) => r.account);
 }
 
-async function build(pda: PublicKey, v: BetVaultAccount, price: { p: number; resolved: boolean } | null, pos: Pos[], withHistory: boolean): Promise<Table> {
+async function build(pda: PublicKey, v: BetVaultAccount, price: { p: number; resolved: boolean } | null, pos: Pos[], withHistory: boolean, net: NetworkId): Promise<Table> {
   const t = now();
   const commitEnd = v.commitEndTs.toNumber();
   const marketEnd = v.marketEndTs.toNumber();
@@ -125,7 +141,7 @@ async function build(pda: PublicKey, v: BetVaultAccount, price: { p: number; res
     if (y > 0) agg.set(`${p.owner.toBase58()}:yes`, { address: p.owner.toBase58(), side: "yes", amount: y });
     if (n > 0) agg.set(`${p.owner.toBase58()}:no`, { address: p.owner.toBase58(), side: "no", amount: n });
   }
-  const hist = withHistory ? await history(pda) : [];
+  const hist = withHistory ? await history(pda, net) : [];
   if (hist.length) agg.clear();
   for (const h of [...hist].reverse()) {
     for (const e of h.events) {
@@ -184,8 +200,8 @@ async function build(pda: PublicKey, v: BetVaultAccount, price: { p: number; res
   };
 }
 
-async function pricesFor(vaults: BetVaultAccount[]) {
-  const { client } = await chain();
+async function pricesFor(vaults: BetVaultAccount[], net: NetworkId) {
+  const { client } = await chain(net);
   const launched = vaults.filter((v) => v.launched);
   const ms = launched.length ? await fetchMarkets(client, launched.map((v) => v.market)) : [];
   const out = new Map<string, { p: number; resolved: boolean }>();
@@ -200,46 +216,48 @@ async function pricesFor(vaults: BetVaultAccount[]) {
 }
 
 const TAG_BYTES = bs58.encode(Uint8Array.from([TABLE_TAG & 0xff, TABLE_TAG >> 8]));
-let listCache: { at: number; data: Table[] } | null = null;
-let listInflight: Promise<Table[]> | null = null;
+const listCache: Partial<Record<NetworkId, { at: number; data: Table[] }>> = {};
+const listInflight: Partial<Record<NetworkId, Promise<Table[]>>> = {};
 
-/** Every table this app has opened, newest activity first. Cached for a few seconds. */
-export async function listTables(): Promise<Table[]> {
-  if (listCache && Date.now() - listCache.at < 8000) return listCache.data;
-  if (listInflight) return listInflight;
-  listInflight = (async () => {
-    const { client } = await chain();
+/** Every table this app has opened on a network, newest activity first. Cached for a few seconds. */
+export async function listTables(net: NetworkId = "devnet"): Promise<Table[]> {
+  const cached = listCache[net];
+  if (cached && Date.now() - cached.at < 8000) return cached.data;
+  if (listInflight[net]) return listInflight[net]!;
+  listInflight[net] = (async () => {
+    const { client } = await chain(net);
     const ns = client.program.account as unknown as {
       betVault: { all(f: unknown[]): Promise<{ publicKey: PublicKey; account: BetVaultAccount }[]> };
     };
     // vault_id is a u64 at byte 72 (8 discriminator + authority + resolver); its low 2 bytes are our tag
     const rows = await ns.betVault.all([{ memcmp: { offset: 72, bytes: TAG_BYTES } }]);
-    const [prices, pos] = await Promise.all([pricesFor(rows.map((r) => r.account)), positions()]);
+    const [prices, pos] = await Promise.all([pricesFor(rows.map((r) => r.account), net), positions(net)]);
     const tables: Table[] = [];
     for (const r of rows) {
       const t0 = Math.floor(Date.now() / 1000);
       const closed = r.account.settled || r.account.voided || (!r.account.launched && t0 >= r.account.commitEndTs.toNumber());
-      tables.push(await build(r.publicKey, r.account, r.account.launched ? prices.get(r.account.market.toBase58()) ?? null : null, pos, closed));
+      tables.push(await build(r.publicKey, r.account, r.account.launched ? prices.get(r.account.market.toBase58()) ?? null : null, pos, closed, net));
     }
     const rank: Record<string, number> = { open: 0, live: 1, ready: 2, calling: 3, settled: 4, refunded: 5, short: 6 };
     tables.sort((a, b) => rank[a.status] - rank[b.status] || b.commitEnd - a.commitEnd);
-    listCache = { at: Date.now(), data: tables };
+    listCache[net] = { at: Date.now(), data: tables };
     return tables;
-  })().finally(() => (listInflight = null));
-  return listInflight;
+  })().finally(() => delete listInflight[net]);
+  return listInflight[net]!;
 }
 
 /** One table by its numeric id. Always reads fresh. */
-export async function getTable(id: string): Promise<Table | null> {
+export async function getTable(id: string, net: NetworkId = "devnet"): Promise<Table | null> {
   if (!/^\d{1,20}$/.test(id)) return null;
   const vid = BigInt(id);
   if ((vid & BigInt(0xffff)) !== BigInt(TABLE_TAG)) return null;
-  const { client } = await chain();
+  const { client } = await chain(net);
   const pda = client.betVaultPda(vid);
   const v = await client.fetchBetVault(pda);
   if (!v) return null;
-  const [prices, pos] = await Promise.all([pricesFor([v]), positions(pda)]);
-  const table = await build(pda, v, v.launched ? prices.get(v.market.toBase58()) ?? null : null, pos, true);
-  if (listCache) listCache.data = listCache.data.map((t) => (t.id === table.id ? table : t));
+  const [prices, pos] = await Promise.all([pricesFor([v], net), positions(net, pda)]);
+  const table = await build(pda, v, v.launched ? prices.get(v.market.toBase58()) ?? null : null, pos, true, net);
+  const lc = listCache[net];
+  if (lc) lc.data = lc.data.map((t) => (t.id === table.id ? table : t));
   return table;
 }

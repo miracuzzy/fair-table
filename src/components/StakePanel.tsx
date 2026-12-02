@@ -15,6 +15,9 @@ export function StakePanel({
   busy = false,
   note = "If nobody makes the call, every stake is refunded.",
   title = "Take a seat",
+  amounts = AMOUNTS,
+  capNote,
+  blocked,
 }: {
   yes: number;
   no: number;
@@ -22,9 +25,14 @@ export function StakePanel({
   busy?: boolean;
   note?: string;
   title?: string;
+  amounts?: number[];
+  capNote?: string;
+  /** When set, staking is switched off and this short reason shows on the button. */
+  blocked?: string;
 }) {
   const [side, setSide] = useState<"yes" | "no">("yes");
-  const [amount, setAmount] = useState(10);
+  const [picked, setAmount] = useState(10);
+  const amount = amounts.includes(picked) ? picked : amounts[Math.min(1, amounts.length - 1)];
   const mine = side === "yes" ? yes : no;
   const payout = ((yes + no + amount) * amount) / (mine + amount);
   return (
@@ -61,8 +69,8 @@ export function StakePanel({
       </div>
       <fieldset className="mt-4">
         <legend className="sr-only">Amount</legend>
-        <div className="grid grid-cols-4 gap-2">
-          {AMOUNTS.map((a) => (
+        <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${amounts.length}, minmax(0, 1fr))` }}>
+          {amounts.map((a) => (
             <button
               key={a}
               type="button"
@@ -86,12 +94,15 @@ export function StakePanel({
       </div>
       <button
         type="button"
-        disabled={busy}
+        disabled={busy || !!blocked}
         onClick={() => onStake?.(side, amount)}
-        className="mt-5 h-14 w-full rounded-2xl bg-accent text-[16px] font-semibold text-accent-ink shadow-[0_10px_24px_-10px_rgba(75,58,232,0.7)] transition-transform hover:-translate-y-0.5 disabled:opacity-80"
+        className={`mt-5 h-14 w-full rounded-2xl text-[16px] font-semibold transition-transform ${
+          blocked ? "cursor-not-allowed bg-sunk text-muted ring-1 ring-line-strong" : "bg-accent text-accent-ink shadow-[0_10px_24px_-10px_rgba(75,58,232,0.7)] hover:-translate-y-0.5 disabled:opacity-80"
+        }`}
       >
-        {busy ? "Taking your seat…" : `Back ${side === "yes" ? "Yes" : "No"} with ${usd(amount)}`}
+        {blocked ?? (busy ? "Taking your seat…" : `Back ${side === "yes" ? "Yes" : "No"} with ${usd(amount)}`)}
       </button>
+      {capNote && <p className="mt-3 rounded-xl bg-no-soft px-3 py-2 text-center text-xs font-medium text-no-ink">{capNote}</p>}
       <p className="mt-3 text-center text-xs text-muted">{note}</p>
     </div>
   );

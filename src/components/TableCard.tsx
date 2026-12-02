@@ -5,6 +5,7 @@ import { StatusChip, type TableStatus } from "./StatusChip";
 import { TugOfWar } from "./TugOfWar";
 import { timeLeft } from "@/lib/format";
 import { visualState } from "@/lib/status";
+import { useNetwork } from "./providers/Network";
 
 export type TableSummary = {
   id: string;
@@ -29,7 +30,9 @@ export function whenText(t: Pick<TableSummary, "status" | "secondsLeft" | "winne
     t.status === "refunded" ? "Everyone got their stake back" : "Not enough in the pot";
 }
 
-export function TableCard({ t, href = `/t/${t.id}`, interactive = true }: { t: TableSummary; href?: string; interactive?: boolean }) {
+export function TableCard({ t, href, interactive = true }: { t: TableSummary; href?: string; interactive?: boolean }) {
+  const { q } = useNetwork();
+  href = href ?? `/t/${t.id}${q}`;
   const voided = t.status === "refunded" || t.status === "short";
   const body = (
     <>

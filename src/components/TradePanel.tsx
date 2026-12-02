@@ -11,24 +11,27 @@ import { useTx } from "./providers/Tx";
 import { connection } from "@/lib/client/rpc";
 import { minOutput, quoteSwap } from "@/lib/pm-amm-helpers";
 import { usd } from "@/lib/format";
+import { capped, checkTrade } from "@/lib/client/caps";
+import { useNetwork, useRpc } from "./providers/Network";
 
 const AMOUNTS = [5, 10, 25];
 
 /** Hook: the viewer's Yes / No slices on a market. */
 export function useSlices(market: string | null) {
   const { client, publicKey } = useFairWallet();
+  const { net, rpc } = useRpc();
   const [slices, setSlices] = useState<{ yes: number; no: number } | null>(null);
   const load = useCallback(async () => {
     if (!client || !publicKey || !market) return setSlices(null);
     const m = new PublicKey(market);
     const bal = (mint: PublicKey) =>
-      connection()
+      connection(net, rpc)
         .getTokenAccountBalance(getAssociatedTokenAddressSync(mint, publicKey))
         .then((b) => Number(b.value.uiAmount ?? 0))
         .catch(() => 0);
     const [yes, no] = await Promise.all([bal(client.yesMint(m)), bal(client.noMint(m))]);
     setSlices({ yes, no });
-  }, [client, publicKey, market]);
+  }, [client, publicKey, market, net, rpc]);
   useEffect(() => {
     const first = setTimeout(load, 0);
     const id = setInterval(load, 15000);
@@ -45,7 +48,10 @@ export function TradePanel({ market, onDone }: { market: string; onDone?: () => 
   const { client } = useFairWallet();
   const { run, busy } = useTx();
   const [side, setSide] = useState<"yes" | "no">("yes");
-  const [amount, setAmount] = useState(10);
+  const { caps } = useNetwork();
+  const amounts = caps ? capped([1, 2, 5], caps.maxTrade) : AMOUNTS;
+  const [picked, setAmount] = useState(10);
+  const amount = amounts.includes(picked) ? picked : amounts[amounts.length - 1];
   const [m, setM] = useState<MarketAccount | null>(null);
   const { slices, reload } = useSlices(market);
 
@@ -74,6 +80,7 @@ export function TradePanel({ market, onDone }: { market: string; onDone?: () => 
   async function buy() {
     const dir = side === "yes" ? "usdcToYes" : "usdcToNo";
     await run(`Buying ${usd(amount)} of ${side === "yes" ? "Yes" : "No"}`, async (c) => {
+      checkTrade(caps, amount);
       const fresh = await c.fetchMarket(new PublicKey(market));
       const q = quoteSwap(fresh!, dir, amount * 1_000_000);
       return c.send.swap(new PublicKey(market), dir, amount * 1_000_000, minOutput(q));
@@ -122,7 +129,7 @@ export function TradePanel({ market, onDone }: { market: string; onDone?: () => 
       <fieldset className="mt-4">
         <legend className="sr-only">Amount</legend>
         <div className="grid grid-cols-3 gap-2">
-          {AMOUNTS.map((a) => (
+          {amounts.map((a) => (
             <button key={a} type="button" aria-pressed={amount === a} onClick={() => setAmount(a)} className={`num h-11 rounded-xl text-sm font-semibold ${amount === a ? "bg-ink text-white" : "bg-surface text-ink ring-1 ring-line-strong"}`}>
               {usd(a)}
             </button>
@@ -140,6 +147,7 @@ export function TradePanel({ market, onDone }: { market: string; onDone?: () => 
         </div>
         <p className="num mt-1 text-right text-xs text-muted">{each ? `about ${usd(each, true)} each, pays ${usd(shares, true)} if ${side === "yes" ? "Yes" : "No"} wins` : "Loading price…"}</p>
       </div>
+      {caps && <p className="mt-3 rounded-xl bg-no-soft px-3 py-2 text-center text-xs font-medium text-no-ink">Real-money trades are limited to {usd(caps.maxTrade)} each.</p>}
       <button
         type="button"
         disabled={!quote || !!busy}

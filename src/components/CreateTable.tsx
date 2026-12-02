@@ -78,13 +78,26 @@ function Step({ n, title, hint, children }: { n: number; title: string; hint?: s
   );
 }
 
-export function CreateTable({ onCreate, busy = false, status }: { onCreate?: (i: CreateInput) => void; busy?: boolean; status?: React.ReactNode }) {
+export function CreateTable({
+  onCreate,
+  busy = false,
+  status,
+  minimums = MINIMUMS,
+  capNote,
+}: {
+  onCreate?: (i: CreateInput) => void;
+  busy?: boolean;
+  status?: React.ReactNode;
+  minimums?: number[];
+  capNote?: string;
+}) {
   const qid = useId();
   const aid = useId();
   const [question, setQuestion] = useState("Will ETH close the week above $4,000?");
   const [seatSecs, setSeatSecs] = useState(3600);
   const [callSecs, setCallSecs] = useState(86400);
-  const [minTotal, setMinTotal] = useState(25);
+  const [pickedMin, setMinTotal] = useState(25);
+  const minTotal = minimums.includes(pickedMin) ? pickedMin : minimums[0];
   const [caller, setCaller] = useState<"me" | "someone">("me");
   const [callerAddress, setCallerAddress] = useState("");
   const [privateTable, setPrivate] = useState(false);
@@ -106,6 +119,7 @@ export function CreateTable({ onCreate, busy = false, status }: { onCreate?: (i:
       <p className="text-sm font-semibold text-accent">New table</p>
       <h1 className="display mt-1 text-[2.4rem] font-semibold leading-[1] tracking-[-0.04em] text-ink sm:text-6xl">Open a table</h1>
       <p className="mt-3 max-w-xl text-lg text-muted">Ask a yes or no question, set the timing, and share the link. It takes about a minute.</p>
+      {capNote && <p className="mt-4 max-w-xl rounded-2xl bg-no-soft px-4 py-3 text-sm font-medium text-no-ink">{capNote}</p>}
 
       <form
         className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-12"
@@ -181,7 +195,7 @@ export function CreateTable({ onCreate, busy = false, status }: { onCreate?: (i:
           </Step>
 
           <Step n={5} title="Smallest pot" hint="If less than this comes in before seats close, everyone is refunded.">
-            <Choice name="Smallest pot" value={minTotal} onChange={setMinTotal} options={MINIMUMS.map((m) => ({ label: usd(m), value: m }))} />
+            <Choice name="Smallest pot" value={minTotal} onChange={setMinTotal} options={minimums.map((m) => ({ label: usd(m), value: m }))} />
             <label className="mt-5 flex cursor-pointer items-center justify-between gap-4 rounded-2xl bg-sunk px-4 py-3.5">
               <span>
                 <span className="block text-sm font-semibold text-ink">Friends only</span>

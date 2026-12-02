@@ -4,7 +4,9 @@ import { AnimatePresence, motion } from "motion/react";
 import type { PmAmmClient } from "@pm-amm/sdk";
 import { explorerTx } from "@/lib/config";
 import { friendlyError } from "@/lib/client/errors";
-import { verifyDevnet } from "@/lib/client/rpc";
+import { verifyNetwork } from "@/lib/client/rpc";
+import { useRpc } from "./Network";
+import { useConsent } from "./Consent";
 import { useFairWallet } from "./FairWallet";
 
 type Toast = { id: number; label: string; state: "pending" | "done" | "error"; sigs: string[]; message?: string };
@@ -16,6 +18,8 @@ const TxContext = createContext<Ctx | null>(null);
 /** Runs wallet actions and shows each one with a link to its public receipt. */
 export function TxProvider({ children }: { children: React.ReactNode }) {
   const { client, refresh } = useFairWallet();
+  const { net, rpc, genesis } = useRpc();
+  const consent = useConsent();
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -28,8 +32,10 @@ export function TxProvider({ children }: { children: React.ReactNode }) {
       setBusy(label);
       const sigs: string[] = [];
       try {
-        if (!client) throw new Error("Wallet is still loading. Try again in a second.");
-        if (!(await verifyDevnet())) throw new Error("Could not confirm the connection is Solana devnet, so nothing was sent.");
+        if (net === "mainnet" && !(await consent.ensure())) throw new Error("Nothing was sent. Real-money actions need the warning accepted first.");
+        if (!client) throw new Error(net === "mainnet" ? "Connect Phantom or Solflare first." : "Wallet is still loading. Try again in a second.");
+        if (!(await verifyNetwork(net, rpc, genesis)))
+          throw new Error(`Could not confirm the connection is Solana ${net === "mainnet" ? "mainnet" : "devnet"}, so nothing was sent.`);
         for (const step of steps) {
           const r = await step(client);
           const sig = typeof r === "string" ? r : r?.signature;
@@ -49,7 +55,7 @@ export function TxProvider({ children }: { children: React.ReactNode }) {
         refresh();
       }
     },
-    [client, refresh],
+    [client, refresh, net, rpc, genesis, consent],
   );
 
   return (
@@ -86,7 +92,7 @@ export function TxProvider({ children }: { children: React.ReactNode }) {
                   {t.sigs.length > 0 && (
                     <div className="mt-1 flex flex-wrap gap-x-3">
                       {t.sigs.map((s, i) => (
-                        <a key={s} href={explorerTx(s)} target="_blank" rel="noreferrer" className="text-sm font-semibold text-accent underline underline-offset-4">
+                        <a key={s} href={explorerTx(s, net)} target="_blank" rel="noreferrer" className="text-sm font-semibold text-accent underline underline-offset-4">
                           View receipt{t.sigs.length > 1 ? ` ${i + 1}` : ""}
                         </a>
                       ))}

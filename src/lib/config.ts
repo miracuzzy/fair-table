@@ -45,9 +45,32 @@ export const LIMITS = {
   defaultLpBps: 5000,
 };
 
-export function explorerTx(sig: string) {
-  return `https://solscan.io/tx/${sig}?cluster=devnet`;
+export type NetworkId = "devnet" | "mainnet";
+
+/**
+ * Mainnet mode (real USDC) is OFF unless the server sets MAINNET_ENABLED=1.
+ * These are public constants only; whether it is on, its RPC and its caps come
+ * from the server at runtime (see lib/server/env.ts and /api/config).
+ */
+export const MAINNET = {
+  cluster: "mainnet" as const,
+  programId: NETWORK.programId,
+  /** Circle USDC on Solana mainnet, 6 decimals. */
+  usdcMint: new PublicKey("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"),
+  usdcDecimals: 6,
+  genesisHash: "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d",
+};
+
+export type Caps = { maxStake: number; maxPot: number; maxTrade: number };
+export const DEFAULT_MAINNET_CAPS: Caps = { maxStake: 5, maxPot: 20, maxTrade: 5 };
+
+export function mintFor(net: NetworkId) {
+  return net === "mainnet" ? MAINNET.usdcMint : NETWORK.usdcMint;
 }
-export function explorerAccount(addr: string) {
-  return `https://solscan.io/account/${addr}?cluster=devnet`;
+
+export function explorerTx(sig: string, net: NetworkId = "devnet") {
+  return `https://solscan.io/tx/${sig}${net === "devnet" ? "?cluster=devnet" : ""}`;
+}
+export function explorerAccount(addr: string, net: NetworkId = "devnet") {
+  return `https://solscan.io/account/${addr}${net === "devnet" ? "?cluster=devnet" : ""}`;
 }

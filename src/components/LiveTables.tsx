@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { TableRow } from "./TableRow";
 import { useLive } from "@/lib/client/useLive";
+import { useNetwork } from "./providers/Network";
 import type { Table } from "@/lib/types";
 
 function Skeleton() {
@@ -21,8 +22,9 @@ function Skeleton() {
 }
 
 export function LiveTables() {
-  const { data, error, loading } = useLive<{ tables: Table[] }>("/api/tables", 10000);
-  if (loading && !data) return <Skeleton />;
+  const { net, q, config } = useNetwork();
+  const { data, error, loading } = useLive<{ tables: Table[]; net?: string }>(config ? `/api/tables${q}` : null, 10000);
+  if ((loading && !data) || (data?.net && data.net !== net)) return <Skeleton />;
   const tables = data?.tables ?? [];
   if (!tables.length)
     return (
@@ -30,11 +32,11 @@ export function LiveTables() {
         <div className="rounded-[28px] bg-surface p-8 text-center ring-1 ring-line">
           <h2 className="display text-2xl font-semibold text-ink">{error ? "Couldn't reach the tables" : "No tables yet"}</h2>
           <p className="mt-2 text-muted">{error ? "Solana devnet is slow right now. This retries on its own." : "Be the first to open one."}</p>
-          <Link href="/new" className="mt-5 inline-flex h-12 items-center rounded-2xl bg-accent px-5 font-semibold text-accent-ink">
+          <Link href={`/new${q}`} className="mt-5 inline-flex h-12 items-center rounded-2xl bg-accent px-5 font-semibold text-accent-ink">
             Open a table
           </Link>
         </div>
       </section>
     );
-  return <TableRow kicker="Pull up a chair" title="Tables right now" tables={tables} />;
+  return <TableRow kicker={net === "mainnet" ? "Real USDC, small limits" : "Pull up a chair"} title="Tables right now" tables={tables} />;
 }

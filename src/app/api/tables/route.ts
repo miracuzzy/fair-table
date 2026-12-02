@@ -1,10 +1,13 @@
 import { listTables } from "@/lib/server/chain";
+import { netFrom, safeError } from "@/lib/server/env";
 
-export async function GET() {
+export async function GET(req: Request) {
+  const n = netFrom(req);
+  if ("refused" in n) return n.refused;
   try {
-    const tables = await listTables();
-    return Response.json({ tables }, { headers: { "cache-control": "public, s-maxage=5, stale-while-revalidate=20" } });
+    const tables = await listTables(n.net);
+    return Response.json({ tables, net: n.net }, { headers: { "cache-control": "public, s-maxage=5, stale-while-revalidate=20" } });
   } catch (e) {
-    return Response.json({ error: e instanceof Error ? e.message : "Could not reach Solana devnet" }, { status: 502 });
+    return Response.json({ error: safeError(e) }, { status: 502 });
   }
 }

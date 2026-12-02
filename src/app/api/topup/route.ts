@@ -1,12 +1,13 @@
 import { Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram, Transaction, sendAndConfirmTransaction } from "@solana/web3.js";
 import bs58 from "bs58";
-import { NETWORK, PUBLIC_RPC } from "@/lib/config";
+import { NETWORK } from "@/lib/config";
+import { devnetRpc, topupEnabled } from "@/lib/server/env";
 
 /**
  * Optional test-SOL top-up for new wallets so they can pay devnet fees.
  * OFF unless TOPUP_ENABLED=1 and TOPUP_SECRET_KEY (a devnet-only key) are set.
  */
-const enabled = () => process.env.TOPUP_ENABLED === "1" && !!process.env.TOPUP_SECRET_KEY;
+const enabled = topupEnabled;
 const AMOUNT_SOL = Number(process.env.TOPUP_AMOUNT_SOL || 0.02);
 const ONLY_BELOW_SOL = 0.01;
 const lastByWallet = new Map<string, number>();
@@ -17,6 +18,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  // Devnet only: there is never a top-up on mainnet.
+  if (new URL(req.url).searchParams.get("net") === "mainnet") return Response.json({ error: "No top-ups on mainnet" }, { status: 403 });
   if (!enabled()) return Response.json({ error: "Top-ups are switched off" }, { status: 403 });
   let wallet: PublicKey;
   try {
@@ -31,7 +34,7 @@ export async function POST(req: Request) {
   const recent = (lastByIp.get(ip) ?? []).filter((x) => t - x < 3600_000);
   if (recent.length >= 5) return Response.json({ error: "Too many top-ups from here, try later" }, { status: 429 });
 
-  const conn = new Connection(process.env.SOLANA_RPC_URL || PUBLIC_RPC, "confirmed");
+  const conn = new Connection(devnetRpc(), "confirmed");
   if ((await conn.getGenesisHash()) !== NETWORK.genesisHash) return Response.json({ error: "Not devnet" }, { status: 500 });
   const bal = await conn.getBalance(wallet);
   if (bal >= ONLY_BELOW_SOL * LAMPORTS_PER_SOL) return Response.json({ error: "This wallet already has enough for fees" }, { status: 409 });

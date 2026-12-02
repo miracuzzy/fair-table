@@ -7,6 +7,7 @@ import { StatusChip } from "./StatusChip";
 import { SeatList } from "./SeatList";
 import { whenText, type TableSummary } from "./TableCard";
 import { explorerAccount } from "@/lib/config";
+import { useNetwork } from "./providers/Network";
 
 export type ViewerSeat = SeatInfo & { claimed?: boolean; refunded?: boolean };
 
@@ -26,12 +27,13 @@ export function TableView({
   priceYes?: number | null;
   extra?: React.ReactNode;
 }) {
+  const { net, q } = useNetwork();
   const voided = t.status === "refunded" || t.status === "short";
   const pot = t.status === "settled" && t.payoutPool ? t.payoutPool : t.yes + t.no;
   return (
     <section className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-8 px-5 pt-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-12 lg:pt-14">
       <div className="min-w-0">
-        <Link href="/#tables" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-ink">
+        <Link href={`/${q}#tables`} className="inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-ink">
           <svg aria-hidden width="14" height="14" viewBox="0 0 16 16"><path d="M13 8H4M7.5 4.5 4 8l3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
           All tables
         </Link>
@@ -59,7 +61,7 @@ export function TableView({
             <SeatList seats={t.seats} winner={t.winner} voided={voided} you={you} />
           </div>
           {pda && (
-            <a href={explorerAccount(pda)} target="_blank" rel="noreferrer" className="mt-4 inline-block text-sm font-semibold text-accent underline underline-offset-4">
+            <a href={explorerAccount(pda, net)} target="_blank" rel="noreferrer" className="mt-4 inline-block text-sm font-semibold text-accent underline underline-offset-4">
               See this table on the explorer
             </a>
           )}

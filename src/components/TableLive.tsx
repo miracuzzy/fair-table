@@ -15,6 +15,8 @@ import { useLive } from "@/lib/client/useLive";
 import { useNow } from "@/lib/client/useNow";
 import { timeLeft, usd } from "@/lib/format";
 import type { Side, Table } from "@/lib/types";
+import { useNetwork } from "./providers/Network";
+import { capped, checkStake } from "@/lib/client/caps";
 
 function when(ts: number) {
   return new Date(ts * 1000).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
@@ -22,12 +24,13 @@ function when(ts: number) {
 
 export function TableLive({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const { data, error, loading, reload } = useLive<{ table: Table }>(`/api/tables/${id}`, 5000);
-  const t = data?.table;
+  const { q, config, net } = useNetwork();
+  const { data, error, loading, reload } = useLive<{ table: Table; net?: string }>(config ? `/api/tables/${id}${q}` : null, 5000);
+  const t = data?.net === net ? data?.table : undefined;
   if (!t) {
     return (
       <section className="mx-auto max-w-6xl px-5 pt-16 sm:px-8">
-        {loading ? (
+        {loading || !config || (data && data.net !== net) ? (
           <div aria-busy className="min-h-[120vh]">
             <div className="h-6 w-40 animate-pulse rounded-full bg-sunk" />
             <div className="mt-6 h-14 max-w-xl animate-pulse rounded-2xl bg-sunk" />
@@ -46,6 +49,7 @@ export function TableLive({ params }: { params: Promise<{ id: string }> }) {
 
 function Loaded({ t, reload }: { t: Table; reload: () => void }) {
   const { publicKey, needsSol } = useFairWallet();
+  const { caps, net } = useNetwork();
   const { run, busy } = useTx();
   const now = useNow();
   const me = publicKey?.toBase58();
@@ -66,7 +70,13 @@ function Loaded({ t, reload }: { t: Table; reload: () => void }) {
     return r;
   };
 
-  const feeNote = needsSol ? "Your wallet needs a little test SOL for fees first. Open the wallet menu above." : undefined;
+  const feeNote = needsSol
+    ? net === "mainnet"
+      ? "Your wallet needs a little SOL for network fees."
+      : "Your wallet needs a little test SOL for fees first. Open the wallet menu above."
+    : undefined;
+  const room = caps ? Math.max(0, Math.min(caps.maxStake - myTotal, caps.maxPot - (t.yes + t.no))) : null;
+  const stakeAmounts = caps ? capped([1, 2, 5], room || caps.maxStake) : undefined;
   const panels: React.ReactNode[] = [];
 
   if (t.status === "open") {
@@ -78,7 +88,22 @@ function Loaded({ t, reload }: { t: Table; reload: () => void }) {
         busy={!!busy}
         title={myTotal ? "Add to your seat" : "Take a seat"}
         note={feeNote ?? (myTotal ? `You have ${usd(myTotal)} on ${primary === "yes" ? "Yes" : "No"}. If nobody makes the call, every stake is refunded.` : undefined)}
-        onStake={(side, amount) => act(`Putting ${usd(amount)} on ${side === "yes" ? "Yes" : "No"}`, (c) => c.send.betCommit(pda, side, amount))}
+        amounts={stakeAmounts}
+        blocked={caps && !room ? "At the real-money limit" : undefined}
+        capNote={caps ? (room ? `Real-money limits: up to ${usd(caps.maxStake)} per seat and a ${usd(caps.maxPot)} pot. You can add up to ${usd(room, true)} here.` : "This table is at its real-money limit.") : undefined}
+        onStake={(side, amount) =>
+          act(`Putting ${usd(amount)} on ${side === "yes" ? "Yes" : "No"}`, async (c) => {
+            if (caps) {
+              // Re-read the table and your seat right before signing, so the limits hold even if others joined.
+              const v = await c.fetchBetVault(pda);
+              const pos = publicKey ? await c.fetchBetPosition(pda, publicKey) : null;
+              const potNow = v ? (Number(v.yesTotal.toString()) + Number(v.noTotal.toString())) / 1e6 : 0;
+              const mineNow = pos ? (Number(pos.yesAmount.toString()) + Number(pos.noAmount.toString())) / 1e6 : 0;
+              checkStake(caps, { amount, potNow, mineNow });
+            }
+            return c.send.betCommit(pda, side, amount);
+          })
+        }
       />,
     );
     if (isHost)
