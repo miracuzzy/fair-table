@@ -5,7 +5,7 @@ import { ConnectionProvider, WalletProvider } from "@solana/wallet-adapter-react
 import { PhantomWalletAdapter } from "@solana/wallet-adapter-phantom";
 import { SolflareWalletAdapter } from "@solana/wallet-adapter-solflare";
 import { WalletAdapterNetwork } from "@solana/wallet-adapter-base";
-import { RPC_URL } from "@/lib/config";
+import { DEVNET_WS, browserDevnetRpc } from "@/lib/config";
 import { NetworkProvider, useRpc } from "./Network";
 import { ConsentProvider } from "./Consent";
 import { FairWalletProvider } from "./FairWallet";
@@ -28,7 +28,7 @@ function Wallets({ children }: { children: React.ReactNode }) {
     [net],
   );
   return (
-    <ConnectionProvider endpoint={net === "mainnet" && rpc ? rpc : RPC_URL}>
+    <ConnectionProvider endpoint={net === "mainnet" && rpc ? rpc : browserDevnetRpc()} config={net === "mainnet" ? { commitment: "confirmed" } : { commitment: "confirmed", wsEndpoint: DEVNET_WS }}>
       <WalletProvider wallets={wallets} autoConnect localStorageKey="fairtable.adapter">
         <FairWalletProvider>
           <TxProvider>{children}</TxProvider>

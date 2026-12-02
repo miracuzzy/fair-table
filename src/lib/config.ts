@@ -20,6 +20,14 @@ export const PUBLIC_RPC = "https://api.devnet.solana.com";
 
 /** Browser RPC: an optional custom devnet endpoint, else the public one. */
 export const RPC_URL = process.env.NEXT_PUBLIC_RPC_URL || PUBLIC_RPC;
+/** Live updates still use the public devnet websocket; requests go through the app's own RPC route. */
+export const DEVNET_WS = "wss://api.devnet.solana.com";
+/** Devnet endpoint for the browser: an explicit public URL if set, else the app's /api/rpc pass-through. */
+export function browserDevnetRpc(): string {
+  if (process.env.NEXT_PUBLIC_RPC_URL) return process.env.NEXT_PUBLIC_RPC_URL;
+  if (typeof window !== "undefined") return `${window.location.origin}/api/rpc`;
+  return PUBLIC_RPC;
+}
 
 /**
  * Every table this app opens uses a vault id whose low 16 bits equal TABLE_TAG,

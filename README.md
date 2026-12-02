@@ -22,6 +22,7 @@ Every action links to its public receipt on the explorer.
 - Play dollars are the devnet mock USDC mint `3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ`, shown as dollars.
 - The app is locked to devnet by default: the server and the browser both check the cluster's genesis hash before reading or sending anything. Real-money mode has its own lock to the mainnet genesis hash.
 - There is no database. Every table this app opens has an id whose low 16 bits are `0xF7AB`, so it can find its own tables on chain. Seats and payouts are read from the program accounts and transaction history.
+- On devnet the browser talks to Solana through the app's own `/api/rpc` route, which forwards a fixed list of methods to the server's RPC. That keeps any RPC key on the server. Set `NEXT_PUBLIC_RPC_URL` to skip the route.
 - Trade quotes use the pm-AMM market helpers (exact swap math with the fee included) and a 1% slippage guard.
 - Wallets: on devnet, a play wallet created in the browser (kept only in `localStorage`), or Phantom / Solflare through the Solana wallet adapter. In real-money mode, only a real wallet (Phantom, Solflare or another standard wallet) can be used.
 
@@ -40,7 +41,7 @@ Open http://localhost:3000. The play wallet can get $1,000 of play money from th
 
 | Variable | What it does |
 | --- | --- |
-| `NEXT_PUBLIC_RPC_URL` | Devnet RPC for the browser. Defaults to the public devnet endpoint. |
+| `NEXT_PUBLIC_RPC_URL` | Devnet RPC for the browser. By default the browser uses the app's `/api/rpc` route instead. |
 | `SOLANA_RPC_URL` | Devnet RPC for server reads. Defaults to a Helius devnet URL if `HELIUS_API_KEY` is set, then `NEXT_PUBLIC_RPC_URL`, then public devnet. |
 | `HELIUS_API_KEY` | Server-only. Used to build the devnet RPC URL for server reads. Never sent to the browser. |
 | `TOPUP_ENABLED` | Set to `1` to let new wallets request a small amount of devnet SOL for fees. Off by default. |

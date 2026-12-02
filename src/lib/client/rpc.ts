@@ -1,16 +1,17 @@
 import { Connection } from "@solana/web3.js";
-import { NETWORK, RPC_URL, type NetworkId } from "../config";
+import { DEVNET_WS, NETWORK, browserDevnetRpc, type NetworkId } from "../config";
 
 const conns = new Map<string, Connection>();
 const verified = new Map<string, Promise<boolean>>();
 
 /** The browser's connection for a network. Devnet uses the public endpoint unless overridden. */
 export function connection(net: NetworkId = "devnet", rpc?: string) {
-  const url = net === "devnet" ? RPC_URL : rpc;
+  const url = net === "devnet" ? browserDevnetRpc() : rpc;
   if (!url) throw new Error("No RPC configured for this network");
   let c = conns.get(url);
   if (!c) {
-    c = new Connection(url, { commitment: "confirmed" });
+    const viaProxy = net === "devnet" && url.endsWith("/api/rpc");
+    c = new Connection(url, viaProxy ? { commitment: "confirmed", wsEndpoint: DEVNET_WS } : { commitment: "confirmed" });
     conns.set(url, c);
   }
   return c;
