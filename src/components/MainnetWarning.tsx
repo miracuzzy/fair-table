@@ -3,7 +3,6 @@ import { useId, useState } from "react";
 
 const POINTS = [
   { k: "money", t: "This uses real money.", d: "Stakes and trades are in real USDC on Solana mainnet. Network fees are paid in real SOL." },
-  { k: "audit", t: "The program is unaudited.", d: "Tables run on an open-source program that has not had a security audit. A bug could mean lost funds." },
   { k: "resolver", t: "One named person decides the winner.", d: "The person making the call picks Yes or No. Nothing checks their answer, so only join tables run by someone you trust." },
   { k: "lose", t: "You can lose your stake.", d: "If your side loses, your stake goes to the other side. Only put in what you are fine losing." },
   { k: "age", t: "You are 18 or older.", d: "Real-money tables are for adults only." },

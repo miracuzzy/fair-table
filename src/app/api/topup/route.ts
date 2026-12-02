@@ -12,6 +12,10 @@ const AMOUNT_SOL = Number(process.env.TOPUP_AMOUNT_SOL || 0.02);
 const ONLY_BELOW_SOL = 0.01;
 const lastByWallet = new Map<string, number>();
 const lastByIp = new Map<string, number[]>();
+let recentAll: number[] = [];
+const MAX_PER_HOUR = 60;
+// Keep a reserve in the paying wallet so it never drains to zero.
+const PAYER_FLOOR_SOL = 0.5;
 
 export async function GET() {
   return Response.json({ enabled: enabled(), amount: AMOUNT_SOL });
@@ -33,6 +37,8 @@ export async function POST(req: Request) {
   if (t - (lastByWallet.get(wallet.toBase58()) ?? 0) < 3600_000) return Response.json({ error: "This wallet was topped up recently" }, { status: 429 });
   const recent = (lastByIp.get(ip) ?? []).filter((x) => t - x < 3600_000);
   if (recent.length >= 5) return Response.json({ error: "Too many top-ups from here, try later" }, { status: 429 });
+  recentAll = recentAll.filter((x) => t - x < 3600_000);
+  if (recentAll.length >= MAX_PER_HOUR) return Response.json({ error: "Top-ups are busy, try again later" }, { status: 429 });
 
   const conn = new Connection(devnetRpc(), "confirmed");
   if ((await conn.getGenesisHash()) !== NETWORK.genesisHash) return Response.json({ error: "Not devnet" }, { status: 500 });
@@ -45,8 +51,11 @@ export async function POST(req: Request) {
   } catch {
     return Response.json({ error: "Top-up is misconfigured" }, { status: 500 });
   }
+  if ((await conn.getBalance(payer.publicKey)) < PAYER_FLOOR_SOL * LAMPORTS_PER_SOL)
+    return Response.json({ error: "Top-ups are paused for now. Try faucet.solana.com" }, { status: 503 });
   lastByWallet.set(wallet.toBase58(), t);
   lastByIp.set(ip, [...recent, t]);
+  recentAll.push(t);
   try {
     const tx = new Transaction().add(SystemProgram.transfer({ fromPubkey: payer.publicKey, toPubkey: wallet, lamports: Math.round(AMOUNT_SOL * LAMPORTS_PER_SOL) }));
     const signature = await sendAndConfirmTransaction(conn, tx, [payer], { commitment: "confirmed" });

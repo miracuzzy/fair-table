@@ -69,7 +69,7 @@ Please read this plainly:
 - **Resolution is centralized.** One named person makes each call, and nothing on chain checks their answer. Only join tables run by someone you trust.
 - **The limits are app-side, not on-chain.** By default a seat is capped at $5, a table pot at $20 and a single trade at $5. The app enforces these in the interface and again while building each transaction, after a fresh read of the table. The program itself does not enforce them, so someone using a different client could stake more on the same table.
 - **No play money on mainnet.** There is no browser wallet, no faucet and no fee top-up in this mode.
-- Before any real-money action, people see a plain-English warning (real money, unaudited, a named person decides, you can lose your stake, 18+, check your local rules) and must tick every point.
+- Before any real-money action, people see a plain-English warning (real money, a named person decides, you can lose your stake, 18+, check your local rules) and must tick every point.
 - A network badge on every screen shows which mode is in use.
 - **It has not been run with real funds.** It was tested end to end only against a local validator cloned from mainnet (same program and USDC mint, with test funds).
 
