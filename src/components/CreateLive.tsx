@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { ComputeBudgetProgram, PublicKey } from "@solana/web3.js";
 import { CU } from "@pm-amm/sdk";
 import { CreateTable, type CreateInput } from "./CreateTable";
+import { FundCta } from "./FundCta";
 import { useFairWallet } from "./providers/FairWallet";
 import { useTx } from "./providers/Tx";
 import { LIMITS, newTableId } from "@/lib/config";
@@ -15,7 +16,7 @@ import { usd } from "@/lib/format";
 
 export function CreateLive() {
   const router = useRouter();
-  const { publicKey, needsSol } = useFairWallet();
+  const { publicKey, needsSol, needsFunds } = useFairWallet();
   const { run, busy } = useTx();
   const [err, setErr] = useState<string | null>(null);
   const { net, caps, q } = useNetwork();
@@ -71,7 +72,9 @@ export function CreateLive() {
       onCreate={create}
       busy={busy === "Opening your table"}
       status={
-        err || needsSol ? (
+        net !== "mainnet" && needsFunds && !err ? (
+          <FundCta compact />
+        ) : err || needsSol ? (
           <p className="rounded-2xl bg-no-soft p-3 text-sm text-no-ink">{err ?? (net === "mainnet" ? "Your wallet needs a little SOL for network fees." : "Your wallet needs a little test SOL for fees first. Open the wallet menu above.")}</p>
         ) : undefined
       }

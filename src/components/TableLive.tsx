@@ -3,6 +3,7 @@ import { use, useState } from "react";
 import Link from "next/link";
 import { PublicKey } from "@solana/web3.js";
 import { TableView } from "./TableView";
+import { FundCta } from "./FundCta";
 import { StakePanel } from "./StakePanel";
 import { TradePanel, useSlices } from "./TradePanel";
 import { ClaimMoment } from "./ClaimMoment";
@@ -48,7 +49,7 @@ export function TableLive({ params }: { params: Promise<{ id: string }> }) {
 }
 
 function Loaded({ t, reload }: { t: Table; reload: () => void }) {
-  const { publicKey, needsSol } = useFairWallet();
+  const { publicKey, needsSol, needsFunds } = useFairWallet();
   const { caps, net } = useNetwork();
   const { run, busy } = useTx();
   const now = useNow();
@@ -63,6 +64,8 @@ function Loaded({ t, reload }: { t: Table; reload: () => void }) {
   const pda = new PublicKey(t.pda);
   const { slices, reload: reloadSlices } = useSlices(t.market);
   const [copied, setCopied] = useState(false);
+  // Loaded only renders in the browser (after the table is fetched), so window is available.
+  const origin = typeof window === "undefined" ? "https://fair-table.vercel.app" : window.location.origin;
 
   const act = async (label: string, ...steps: Parameters<typeof run>[1][]) => {
     const r = await run(label, ...steps);
@@ -70,11 +73,8 @@ function Loaded({ t, reload }: { t: Table; reload: () => void }) {
     return r;
   };
 
-  const feeNote = needsSol
-    ? net === "mainnet"
-      ? "Your wallet needs a little SOL for network fees."
-      : "Your wallet needs a little test SOL for fees first. Open the wallet menu above."
-    : undefined;
+  const feeNote = needsSol && net === "mainnet" ? "Your wallet needs a little SOL for network fees." : undefined;
+  const fundCta = net !== "mainnet" && needsFunds ? <FundCta /> : undefined;
   const room = caps ? Math.max(0, Math.min(caps.maxStake - myTotal, caps.maxPot - (t.yes + t.no))) : null;
   const stakeAmounts = caps ? capped([1, 2, 5], room || caps.maxStake) : undefined;
   const panels: React.ReactNode[] = [];
@@ -89,6 +89,7 @@ function Loaded({ t, reload }: { t: Table; reload: () => void }) {
         title={myTotal ? "Add to your seat" : "Take a seat"}
         note={feeNote ?? (myTotal ? `You have ${usd(myTotal)} on ${primary === "yes" ? "Yes" : "No"}. If nobody makes the call, every stake is refunded.` : undefined)}
         amounts={stakeAmounts}
+        cta={fundCta}
         blocked={caps && !room ? "At the real-money limit" : undefined}
         capNote={caps ? (room ? `Real-money limits: up to ${usd(caps.maxStake)} per seat and a ${usd(caps.maxPot)} pot. You can add up to ${usd(room, true)} here.` : "This table is at its real-money limit.") : undefined}
         onStake={(side, amount) =>
@@ -181,7 +182,7 @@ function Loaded({ t, reload }: { t: Table; reload: () => void }) {
     else
       panels.push(
         <ActionCard key="waiting" title="Waiting on the call">
-          The person making the call is up. If nobody calls it by {when(t.voidAt)}, anyone can call the table off and everyone is refunded.
+          {t.resolver === me ? "You make" : `${t.resolver.slice(0, 4)}…${t.resolver.slice(-4)} makes`} the call. If nobody calls it by {when(t.voidAt)}, anyone can call the table off and everyone is refunded.
         </ActionCard>,
       );
   } else if (t.status === "settled") {
@@ -246,16 +247,49 @@ function Loaded({ t, reload }: { t: Table; reload: () => void }) {
       );
   }
 
+  // On a called-off table only matched Yes + No pairs keep value; warn anyone holding one side.
+  if (t.market && !t.marketResolved && slices && (t.status === "calling" || t.status === "refunded")) {
+    const single = Math.abs(slices.yes - slices.no);
+    const heavy = slices.yes > slices.no ? "Yes" : "No";
+    if (single > 0.0001)
+      panels.push(
+        <ActionCard key="single" title={t.status === "refunded" ? "Your unmatched slices" : "If this table is called off"}>
+          {t.status === "refunded"
+            ? `The table was called off. Seats are refunded, but your ${single.toFixed(2)} unmatched ${heavy} slices are worth nothing; only Yes + No pairs pay $1.`
+            : `Seats would be refunded, but your ${single.toFixed(2)} unmatched ${heavy} slices would be worth nothing; only Yes + No pairs pay $1.`}
+        </ActionCard>,
+      );
+  }
+
+  const link = `${origin}/t/${t.id}${net === "mainnet" ? "?net=mainnet" : ""}`;
+  const shareText = `Take a side on my table: "${t.question}"`;
   const share = (
     <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-[24px] bg-surface p-4 ring-1 ring-line sm:p-5">
       <div>
         <p className="font-semibold text-ink">Bring your friends</p>
         <p className="text-sm text-muted">Anyone with the link can take a seat while seats are open.</p>
       </div>
+      <div className="flex flex-wrap gap-2">
+      <a
+        href={`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(shareText)}`}
+        target="_blank"
+        rel="noreferrer"
+        className="inline-flex h-11 items-center rounded-xl bg-surface px-4 text-sm font-semibold text-ink ring-1 ring-line-strong hover:ring-ink/40"
+      >
+        Telegram
+      </a>
+      <a
+        href={`https://wa.me/?text=${encodeURIComponent(`${shareText} ${link}`)}`}
+        target="_blank"
+        rel="noreferrer"
+        className="inline-flex h-11 items-center rounded-xl bg-surface px-4 text-sm font-semibold text-ink ring-1 ring-line-strong hover:ring-ink/40"
+      >
+        WhatsApp
+      </a>
       <button
         type="button"
         onClick={() => {
-          navigator.clipboard?.writeText(window.location.href);
+          navigator.clipboard?.writeText(link);
           setCopied(true);
           setTimeout(() => setCopied(false), 1500);
         }}
@@ -263,6 +297,7 @@ function Loaded({ t, reload }: { t: Table; reload: () => void }) {
       >
         {copied ? "Link copied" : "Copy link"}
       </button>
+      </div>
     </div>
   );
 
@@ -272,6 +307,7 @@ function Loaded({ t, reload }: { t: Table; reload: () => void }) {
       you={me}
       pda={t.pda}
       priceYes={t.status === "live" ? t.priceYes : undefined}
+      caller={{ address: t.resolver, isHost: t.resolver === t.authority }}
       panel={
         <div className="space-y-6">
           {myTotal > 0 && t.status !== "settled" && !collected && (

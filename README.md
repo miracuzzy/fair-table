@@ -4,6 +4,14 @@ Settle the argument. Open a table on a yes-or-no question, everyone backs a side
 
 By default Fair Table runs on **Solana devnet with play money only**. Nothing in it has real value. For adults 18+.
 
+- **Live app:** https://fair-table.vercel.app
+- **Demo video:** link coming soon (it will be added here once uploaded)
+
+| | |
+| --- | --- |
+| ![Home](docs/screens/home.jpg) | ![Taking seats](docs/screens/open-table.jpg) |
+| ![Trading a slice](docs/screens/live-trade.jpg) | ![Settled](docs/screens/settled.jpg) |
+
 There is also an optional real-money mode (USDC on Solana mainnet). It is **off unless the person running the app turns it on**, it has small limits, and it comes with real risks. See [Real-money mode](#real-money-mode-off-by-default) before you enable it.
 
 ## How a table works
@@ -14,7 +22,40 @@ There is also an optional real-money mode (USDC on Solana mainnet). It is **off 
 4. **Make the call.** After the deadline, the person making the call picks Yes or No. The pot settles and winners collect their share.
 5. **No call, no loss.** If the table doesn't fill, isn't started in time, or nobody makes the call before the grace period ends, anyone can call it off and every stake is refunded.
 
-Every action links to its public receipt on the explorer.
+Every action links to its public receipt on the explorer. Each table page shows who makes the call, so you know whose answer decides it before you sit down.
+
+New visitors start with an empty play wallet. One tap on **Get play money + fee SOL** fetches $1,000 of play money from the pm-AMM devnet faucet and, if the wallet still has no SOL for fees, a small amount of devnet SOL from the app's rate-limited top-up. If either is unavailable, the app says so and points to [faucet.solana.com](https://faucet.solana.com).
+
+## Why this needs pm-AMM
+
+A group pot has a few friends, a small amount of money and one question that ends on a fixed date. The usual market designs don't fit that:
+
+- **Order book:** needs market makers quoting both sides. Six friends with $150 have none, so the book sits empty and nobody can trade.
+- **LMSR:** someone has to put up the liquidity subsidy and can lose it. In a group pot that means one friend quietly playing the house.
+- **Parimutuel pot:** fair for setting the odds, but frozen once seats close. Nobody can change their mind or sell out as news comes in.
+- **pm-AMM:** made for outcome tokens that settle at $0 or $1. A small seed taken from the pot itself can hold a usable market until the deadline, with no market maker and no outside subsidy.
+
+Fair Table uses both halves of a pm-AMM bet vault: a parimutuel seat window for a fair opening price, then a pm-AMM market so the table stays tradable until the deadline.
+
+**A winner never gets back less than their stake.** The share of the pot that seeds the market is capped by the favourite's share of the stakes, so backing the winning side always returns at least what you put in.
+
+**Fees, stated plainly.** Taking a seat has no fee. Buying or selling slices costs 2% per trade: 1% goes back into that table's pot and 1% goes to the pm-AMM protocol. If a table is called off, every seat is refunded, but slices held on only one side are worth nothing; only matched Yes + No pairs pay $1. The app warns slice holders about this.
+
+## Architecture
+
+```
+Browser (Next.js app, wallet adapter or in-browser play wallet)
+   |  signs and sends pm-AMM instructions (@pm-amm/sdk)
+   |  reads via /api/rpc  (allow-listed devnet RPC proxy, key stays on the server)
+   v
+Next.js server routes
+   /api/tables, /api/tables/[id]   find tagged bet vaults, rebuild seats and payouts
+   /api/stats                      activity totals, cached for a minute
+   /api/topup                      optional devnet fee SOL, rate limited
+   /t/[id]/opengraph-image         link-preview card per table
+   v
+Solana devnet: pm-AMM program (bet vaults + markets), mock USDC mint
+```
 
 ## Under the hood
 
@@ -35,7 +76,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. The play wallet can get $1,000 of play money from the wallet menu (once an hour). It also needs a little devnet SOL for network fees, from [faucet.solana.com](https://faucet.solana.com) or a funded wallet.
+Open http://localhost:3000. The play wallet can get $1,000 of play money with one tap (once an hour per wallet). It also needs a little devnet SOL for network fees: the faucet sometimes includes some, the app's top-up covers it when `TOPUP_ENABLED` is set, and otherwise use [faucet.solana.com](https://faucet.solana.com) or a funded wallet.
 
 ### Environment (all optional)
 

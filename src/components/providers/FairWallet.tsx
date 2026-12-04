@@ -29,7 +29,14 @@ type Ctx = {
   exportKey: () => string | null;
   newBurner: () => void;
   needsSol: boolean;
+  /** Devnet only: the wallet has no play money or no SOL for fees yet. */
+  needsFunds: boolean;
+  funding: boolean;
+  /** Devnet only: one tap for play money (pm-AMM faucet) and fee SOL (faucet drip or the app's top-up). */
+  fund: () => Promise<FundResult>;
 };
+
+export type FundResult = { ok: boolean; message: string; sig?: string };
 
 const FairWalletContext = createContext<Ctx | null>(null);
 const PREF = "fairtable.wallet";
@@ -42,6 +49,7 @@ export function FairWalletProvider({ children }: { children: React.ReactNode }) 
   const [burner, setBurner] = useState<Keypair | null>(null);
   const [kind, setKind] = useState<WalletKind>("burner");
   const [balances, setBalances] = useState<Balances | null>(null);
+  const [funding, setFunding] = useState(false);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -92,6 +100,57 @@ export function FairWalletProvider({ children }: { children: React.ReactNode }) 
     };
   }, [refresh]);
 
+  const fund = useCallback(async (): Promise<FundResult> => {
+    if (net === "mainnet") return { ok: false, message: "There is no play money on mainnet." };
+    if (!publicKey) return { ok: false, message: "Your wallet isn't ready yet. Try again in a second." };
+    setFunding(true);
+    const c = connection("devnet");
+    const solNow = () => c.getBalance(publicKey).then((l) => l / LAMPORTS_PER_SOL).catch(() => 0);
+    const usdcNow = () =>
+      c
+        .getTokenAccountBalance(getAssociatedTokenAddressSync(mintFor("devnet"), publicKey))
+        .then((b) => Number(b.value.uiAmount ?? 0))
+        .catch(() => 0);
+    let sig: string | undefined;
+    const notes: string[] = [];
+    try {
+      if ((await usdcNow()) < 50) {
+        try {
+          const r = await fetch(NETWORK.faucetUrl, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: publicKey.toBase58(), role: "player" }) });
+          const b = await r.json().catch(() => ({}));
+          if (r.status === 429 || /hour|rate|wait|already/i.test(b.error ?? "")) notes.push("Play money can be topped up once an hour per wallet.");
+          else if (!r.ok || !b.signature) notes.push("The play-money tap is busy right now. Try again in a minute.");
+          else {
+            sig = b.signature;
+            await c.confirmTransaction(b.signature, "confirmed");
+          }
+        } catch {
+          notes.push("Couldn't reach the play-money tap. Try again in a minute.");
+        }
+      }
+      // The faucet sometimes drips SOL too; only ask the app's top-up if fees are still missing.
+      if ((await solNow()) < MIN_FEE_SOL) {
+        try {
+          const r = await fetch("/api/topup", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ wallet: publicKey.toBase58() }) });
+          const b = await r.json().catch(() => ({}));
+          if (!r.ok) notes.push(`${b.error ?? "Fee SOL isn't available right now."} You can also get free devnet SOL at faucet.solana.com.`);
+          else {
+            sig = sig ?? b.signature;
+            await c.confirmTransaction(b.signature, "confirmed").catch(() => {});
+          }
+        } catch {
+          notes.push("Couldn't reach the fee top-up. You can get free devnet SOL at faucet.solana.com.");
+        }
+      }
+      await refresh();
+      const [u, sol] = await Promise.all([usdcNow(), solNow()]);
+      const ok = u >= 1 && sol >= MIN_FEE_SOL;
+      return { ok, sig, message: ok ? "You're all set. Pick a side." : notes.join(" ") || "Still waiting for funds. Try again in a moment." };
+    } finally {
+      setFunding(false);
+    }
+  }, [net, publicKey, refresh]);
+
   const value: Ctx = {
     ready: net === "mainnet" ? true : !!burner,
     kind: effKind,
@@ -123,6 +182,9 @@ export function FairWalletProvider({ children }: { children: React.ReactNode }) 
       if (adapter.wallet && !adapter.connected) await adapter.connect().catch(() => {});
     },
     needsSol: !!balances && balances.sol < MIN_FEE_SOL,
+    needsFunds: net !== "mainnet" && !!balances && (balances.sol < MIN_FEE_SOL || balances.usdc < 1),
+    funding,
+    fund,
   };
   return <FairWalletContext.Provider value={value}>{children}</FairWalletContext.Provider>;
 }

@@ -19,7 +19,14 @@ export function Footer() {
             </p>
           )}
         </div>
-        <p>Open source, MIT licensed.</p>
+        <p className="flex flex-wrap gap-x-4 gap-y-1">
+          <a href="https://predict-pm-amm.dev" target="_blank" rel="noreferrer" className="font-semibold text-ink underline underline-offset-4">
+            Built on pm-AMM
+          </a>
+          <a href="https://github.com/miracuzzy/fair-table" target="_blank" rel="noreferrer" className="underline underline-offset-4">
+            Open source, MIT licensed
+          </a>
+        </p>
       </div>
     </footer>
   );

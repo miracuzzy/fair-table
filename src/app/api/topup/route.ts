@@ -13,7 +13,9 @@ const ONLY_BELOW_SOL = 0.01;
 const lastByWallet = new Map<string, number>();
 const lastByIp = new Map<string, number[]>();
 let recentAll: number[] = [];
-const MAX_PER_HOUR = 60;
+const MAX_PER_HOUR = 40;
+const MAX_PER_DAY = 150;
+let dayAll: number[] = [];
 // Keep a reserve in the paying wallet so it never drains to zero.
 const PAYER_FLOOR_SOL = 0.5;
 
@@ -25,6 +27,9 @@ export async function POST(req: Request) {
   // Devnet only: there is never a top-up on mainnet.
   if (new URL(req.url).searchParams.get("net") === "mainnet") return Response.json({ error: "No top-ups on mainnet" }, { status: 403 });
   if (!enabled()) return Response.json({ error: "Top-ups are switched off" }, { status: 403 });
+  // Only this site's own pages may ask (browsers send this header; it stops other sites using the top-up).
+  const site = req.headers.get("sec-fetch-site");
+  if (site && site !== "same-origin") return Response.json({ error: "Top-ups only work from this site" }, { status: 403 });
   let wallet: PublicKey;
   try {
     const body = await req.json();
@@ -38,6 +43,8 @@ export async function POST(req: Request) {
   const recent = (lastByIp.get(ip) ?? []).filter((x) => t - x < 3600_000);
   if (recent.length >= 5) return Response.json({ error: "Too many top-ups from here, try later" }, { status: 429 });
   recentAll = recentAll.filter((x) => t - x < 3600_000);
+  dayAll = dayAll.filter((x) => t - x < 86_400_000);
+  if (dayAll.length >= MAX_PER_DAY) return Response.json({ error: "Top-ups are busy today, try again later" }, { status: 429 });
   if (recentAll.length >= MAX_PER_HOUR) return Response.json({ error: "Top-ups are busy, try again later" }, { status: 429 });
 
   const conn = new Connection(devnetRpc(), "confirmed");
@@ -56,6 +63,7 @@ export async function POST(req: Request) {
   lastByWallet.set(wallet.toBase58(), t);
   lastByIp.set(ip, [...recent, t]);
   recentAll.push(t);
+  dayAll.push(t);
   try {
     const tx = new Transaction().add(SystemProgram.transfer({ fromPubkey: payer.publicKey, toPubkey: wallet, lamports: Math.round(AMOUNT_SOL * LAMPORTS_PER_SOL) }));
     const signature = await sendAndConfirmTransaction(conn, tx, [payer], { commitment: "confirmed" });

@@ -7,6 +7,7 @@ import { motion } from "motion/react";
 import { AnimatedNumber } from "./AnimatedNumber";
 import { SideMark } from "./SideMark";
 import { useFairWallet } from "./providers/FairWallet";
+import { FundCta } from "./FundCta";
 import { useTx } from "./providers/Tx";
 import { connection } from "@/lib/client/rpc";
 import { minOutput, quoteSwap } from "@/lib/pm-amm-helpers";
@@ -45,10 +46,11 @@ export function useSlices(market: string | null) {
 
 /** Trade a slice: buy into either side of a live table at the current price. */
 export function TradePanel({ market, onDone }: { market: string; onDone?: () => void }) {
-  const { client } = useFairWallet();
+  const { client, needsFunds } = useFairWallet();
   const { run, busy } = useTx();
   const [side, setSide] = useState<"yes" | "no">("yes");
-  const { caps } = useNetwork();
+  const { caps, net } = useNetwork();
+  const fundCta = net !== "mainnet" && needsFunds ? <FundCta /> : undefined;
   const amounts = caps ? capped([1, 2, 5], caps.maxTrade) : AMOUNTS;
   const [picked, setAmount] = useState(10);
   const amount = amounts.includes(picked) ? picked : amounts[amounts.length - 1];
@@ -148,6 +150,7 @@ export function TradePanel({ market, onDone }: { market: string; onDone?: () => 
         <p className="num mt-1 text-right text-xs text-muted">{each ? `about ${usd(each, true)} each, pays ${usd(shares, true)} if ${side === "yes" ? "Yes" : "No"} wins` : "Loading price…"}</p>
       </div>
       {caps && <p className="mt-3 rounded-xl bg-no-soft px-3 py-2 text-center text-xs font-medium text-no-ink">Real-money trades are limited to {usd(caps.maxTrade)} each.</p>}
+      {fundCta ?? (
       <button
         type="button"
         disabled={!quote || !!busy}
@@ -156,6 +159,10 @@ export function TradePanel({ market, onDone }: { market: string; onDone?: () => 
       >
         Buy {usd(amount)} of {side === "yes" ? "Yes" : "No"}
       </button>
+      )}
+      <p className="mt-3 text-center text-xs leading-relaxed text-muted">
+        Each trade pays a 2% fee: half goes back into this pot, half to the pm-AMM protocol. If nobody makes the call and the table is called off, only matched Yes + No pairs are worth $1; a single side is worth nothing.
+      </p>
       {slices && (slices.yes > 0.0001 || slices.no > 0.0001) && (
         <div className="mt-4 space-y-2 border-t border-line pt-4 text-sm">
           <p className="font-semibold text-ink">Your slices</p>

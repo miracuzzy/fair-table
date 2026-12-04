@@ -4,6 +4,7 @@ import { Footer } from "@/components/Footer";
 import { LiveTables } from "@/components/LiveTables";
 import { HeroTable } from "@/components/HeroTable";
 import { PREVIEW_TABLES } from "@/lib/preview";
+import { LiveStats } from "@/components/LiveStats";
 
 const STEPS = [
   {
@@ -23,8 +24,23 @@ const STEPS = [
   },
 ];
 
+const WHY = [
+  {
+    t: "Order book",
+    d: "Needs market makers quoting both sides. A table of six friends has none, so the book sits empty and nobody can trade.",
+  },
+  {
+    t: "LMSR",
+    d: "Someone has to fund the liquidity and can lose it. In a group pot, that someone is a friend taking the house side.",
+  },
+  {
+    t: "Parimutuel",
+    d: "Fair for the pot, but frozen once seats close. Nobody can change their mind or sell out as news comes in.",
+  },
+];
+
 const PROMISES = [
-  { t: "The pot sets the odds", d: "No bookmaker and no house edge. Odds are simply where the money sits." },
+  { t: "The pot sets the odds", d: "No bookmaker sets a price. Seats carry no fee; the only fee is 2% on slice trades, and half of it goes back into the pot." },
   { t: "No call, no loss", d: "If the deadline passes without a call, every seat is refunded in full." },
   { t: "Every move on the record", d: "Each seat, trade and payout links to a public receipt you can check." },
 ];
@@ -65,6 +81,8 @@ export default function Home() {
         <HeroTable t={PREVIEW_TABLES[0]} />
       </section>
 
+      <LiveStats />
+
       <div id="tables" className="scroll-mt-6">
         <LiveTables />
       </div>
@@ -90,6 +108,42 @@ export default function Home() {
             </li>
           ))}
         </ol>
+      </section>
+
+      <section id="pm-amm" className="mx-auto mt-16 max-w-6xl scroll-mt-6 px-5 sm:px-8">
+        <p className="text-sm font-semibold text-accent">Under the table</p>
+        <h2 className="display mt-1 text-3xl font-semibold text-ink sm:text-4xl">Why this needs pm-AMM</h2>
+        <p className="mt-3 max-w-2xl leading-relaxed text-muted">
+          Each table is a pm-AMM bet vault on Solana. Seats go into a parimutuel pot; when the table starts, part of that pot seeds a pm-AMM market, so
+          everyone can keep trading Yes and No slices until the deadline. Here is why the usual designs don&apos;t fit a group pot.
+        </p>
+        <ul className="mt-8 grid gap-4 md:grid-cols-3">
+          {WHY.map((w) => (
+            <li key={w.t} className="rounded-[28px] bg-surface p-6 shadow-[var(--shadow-soft)] ring-1 ring-line">
+              <h3 className="display text-xl font-semibold text-ink">{w.t}</h3>
+              <p className="mt-2 leading-relaxed text-muted">{w.d}</p>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <div className="rounded-[28px] bg-accent-soft p-6 ring-1 ring-accent/20">
+            <h3 className="display text-xl font-semibold text-ink">A winner never gets back less than their stake</h3>
+            <p className="mt-2 leading-relaxed text-ink/80">
+              The share of the pot that seeds the market is capped by the favourite&apos;s share of the stakes, so backing the side that wins always
+              returns at least what you put in. Liquidity comes from the pot itself, not from a friend playing the house.
+            </p>
+          </div>
+          <div className="rounded-[28px] bg-surface p-6 ring-1 ring-line">
+            <h3 className="display text-xl font-semibold text-ink">The one fee, stated plainly</h3>
+            <p className="mt-2 leading-relaxed text-muted">
+              Taking a seat is free. Buying or selling slices costs 2%: 1% goes back into the table&apos;s pot and 1% goes to the pm-AMM protocol. If a
+              table is called off, every seat is refunded, but a single side of slices is worth nothing; only matched Yes + No pairs pay $1.
+            </p>
+            <a href="https://predict-pm-amm.dev" target="_blank" rel="noreferrer" className="mt-3 inline-block text-sm font-semibold text-accent underline underline-offset-4">
+              Read about pm-AMM
+            </a>
+          </div>
+        </div>
       </section>
 
       <section className="mx-auto mt-16 max-w-6xl px-5 sm:px-8">

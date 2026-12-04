@@ -18,6 +18,7 @@ export function StakePanel({
   amounts = AMOUNTS,
   capNote,
   blocked,
+  cta,
 }: {
   yes: number;
   no: number;
@@ -29,6 +30,8 @@ export function StakePanel({
   capNote?: string;
   /** When set, staking is switched off and this short reason shows on the button. */
   blocked?: string;
+  /** Replaces the stake button, e.g. with a one-tap funding step for an empty wallet. */
+  cta?: React.ReactNode;
 }) {
   const [side, setSide] = useState<"yes" | "no">("yes");
   const [picked, setAmount] = useState(10);
@@ -92,6 +95,7 @@ export function StakePanel({
           <span className="sr-only">{usd(payout, true)}</span>
         </span>
       </div>
+      {cta ?? (
       <button
         type="button"
         disabled={busy || !!blocked}
@@ -102,6 +106,7 @@ export function StakePanel({
       >
         {blocked ?? (busy ? "Taking your seat…" : `Back ${side === "yes" ? "Yes" : "No"} with ${usd(amount)}`)}
       </button>
+      )}
       {capNote && <p className="mt-3 rounded-xl bg-no-soft px-3 py-2 text-center text-xs font-medium text-no-ink">{capNote}</p>}
       <p className="mt-3 text-center text-xs text-muted">{note}</p>
     </div>
