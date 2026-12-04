@@ -34,6 +34,8 @@ type Ctx = {
   funding: boolean;
   /** Devnet only: one tap for play money (pm-AMM faucet) and fee SOL (faucet drip or the app's top-up). */
   fund: () => Promise<FundResult>;
+  /** The last successful one-tap funding, shown briefly once the panel switches to staking. */
+  funded: FundResult | null;
 };
 
 export type FundResult = { ok: boolean; message: string; sig?: string };
@@ -50,6 +52,7 @@ export function FairWalletProvider({ children }: { children: React.ReactNode }) 
   const [kind, setKind] = useState<WalletKind>("burner");
   const [balances, setBalances] = useState<Balances | null>(null);
   const [funding, setFunding] = useState(false);
+  const [funded, setFunded] = useState<FundResult | null>(null);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -145,6 +148,10 @@ export function FairWalletProvider({ children }: { children: React.ReactNode }) 
       await refresh();
       const [u, sol] = await Promise.all([usdcNow(), solNow()]);
       const ok = u >= 1 && sol >= MIN_FEE_SOL;
+      if (ok) {
+        setFunded({ ok, sig, message: "You're all set with play money and fee SOL. Pick a side." });
+        setTimeout(() => setFunded(null), 10_000);
+      }
       return { ok, sig, message: ok ? "You're all set. Pick a side." : notes.join(" ") || "Still waiting for funds. Try again in a moment." };
     } finally {
       setFunding(false);
@@ -185,6 +192,7 @@ export function FairWalletProvider({ children }: { children: React.ReactNode }) 
     needsFunds: net !== "mainnet" && !!balances && (balances.sol < MIN_FEE_SOL || balances.usdc < 1),
     funding,
     fund,
+    funded,
   };
   return <FairWalletContext.Provider value={value}>{children}</FairWalletContext.Provider>;
 }

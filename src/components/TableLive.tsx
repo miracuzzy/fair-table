@@ -49,7 +49,7 @@ export function TableLive({ params }: { params: Promise<{ id: string }> }) {
 }
 
 function Loaded({ t, reload }: { t: Table; reload: () => void }) {
-  const { publicKey, needsSol, needsFunds } = useFairWallet();
+  const { publicKey, needsSol, needsFunds, funded } = useFairWallet();
   const { caps, net } = useNetwork();
   const { run, busy } = useTx();
   const now = useNow();
@@ -313,6 +313,11 @@ function Loaded({ t, reload }: { t: Table; reload: () => void }) {
           {myTotal > 0 && t.status !== "settled" && !collected && (
             <p className="flex flex-wrap items-center gap-2 text-sm text-muted">
               Your seat: <SideTag side={primary!} /> <span className="num font-semibold text-ink">{usd(myTotal)}</span>
+            </p>
+          )}
+          {funded && !needsFunds && (
+            <p role="status" className="rounded-2xl bg-accent-soft px-4 py-3 text-sm font-medium text-accent-deep">
+              {funded.message}
             </p>
           )}
           {panels}
